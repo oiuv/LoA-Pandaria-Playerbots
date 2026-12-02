@@ -208,19 +208,19 @@ AiPlayerbot.SelfBotLevel = 1
 # Default: 1 (enabled)
 AiPlayerbot.FreeFood = 1
 
-# Allow non-GM players to initialize player-account alts logged in as bots under their control.
-# 0 = exclude player accounts (default), 1 = allow eligible alts. Applies to every init= command.
+# Allow init on player-account alts logged in as bots. By default only addclass bots qualify.
+# A non-GM must control the bot and both characters must be out of combat.
 AiPlayerbot.AllowInitOnAltBots = 0
 
 # Restrict which init commands non-GM players can use on eligible targets.
-# 0 = allow manual and automatic initialization (default), 1 = allow only init=auto.
+# 0 = manual and automatic initialization (default), 1 = only init=auto.
 AiPlayerbot.AutoInitOnly = 0
 
 # Maximum equipment quality for non-GM manual init when AutoInitOnly = 0.
-# Use a quality name: white/common, green/uncommon, blue/rare, epic/purple (default), legendary/yellow.
+# unlimited (default) or white/common, green/uncommon, blue/rare, epic/purple, legendary/yellow.
 # Higher quality requests are rejected. Numeric commands such as init=350 still use gear score,
 # and every equipment item they generate is capped at this quality.
-AiPlayerbot.ManualInitMaxQuality = "epic"
+AiPlayerbot.ManualInitMaxQuality = "unlimited"
 
 # The upper limit ratio of bot equipment level for init=auto
 # default: 1.0 (same with the player)

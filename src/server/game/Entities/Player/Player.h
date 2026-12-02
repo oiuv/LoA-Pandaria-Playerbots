@@ -35,6 +35,8 @@
 #include "SceneMgr.h"
 #include "VignetteMgr.h"
 
+#include <atomic>
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -1046,6 +1048,10 @@ typedef std::map<uint32 /*MapId*/, CompletedChallenge> CompletedChallengesMap;
 
 
 class Player;
+#ifdef PLAYERBOTS
+class PlayerbotAI;
+class PlayerbotsMgr;
+#endif
 
 /// Holder for Battleground data
 struct BGData
@@ -3530,6 +3536,10 @@ protected:
     ResurrectionData* _resurrectionData;
 
     WorldSession* m_session;
+#ifdef PLAYERBOTS
+    friend class PlayerbotsMgr;
+    std::atomic<std::shared_ptr<PlayerbotAI>> _playerbotAI;
+#endif
 
     typedef std::list<Channel*> JoinedChannelsList;
     JoinedChannelsList m_channels;
@@ -3689,11 +3699,11 @@ protected:
     uint32 m_championingFaction = 0;
     Expansions m_championingExpansion = EXPANSION_CLASSIC;
 
-    std::queue<uint32> m_timeSyncQueue;
+    struct TimeSyncRequest { uint32 counter; uint32 sentAt; };
+    std::deque<TimeSyncRequest> m_timeSyncQueue;
 
     uint32 m_timeSyncTimer;
     uint32 m_timeSyncClient;
-    uint32 m_timeSyncServer;
 
 
     InstanceTimeMap _instanceResetTimes;

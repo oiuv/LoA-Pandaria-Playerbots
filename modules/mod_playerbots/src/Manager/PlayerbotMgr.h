@@ -72,7 +72,6 @@ protected:
     virtual void OnBotLoginInternal(Player* const bot) = 0;
 
     PlayerBotMap playerBots;
-    // A nonzero value is the level requested by addclass on this holder.
     using PendingBotLogins = std::unordered_map<ObjectGuid, uint32>;
     std::shared_ptr<PendingBotLogins> const botLoading = std::make_shared<PendingBotLogins>();
 
@@ -113,8 +112,8 @@ private:
 class PlayerbotsMgr
 {
 public:
-    PlayerbotsMgr();
-    ~PlayerbotsMgr();
+    PlayerbotsMgr() {}
+    ~PlayerbotsMgr() {}
 
     static PlayerbotsMgr* instance()
     {
@@ -126,14 +125,10 @@ public:
     void RemovePlayerbotAI(Player* player);
     void RemovePlayerbotMgr(PlayerbotMgr* mgr);
 
-    PlayerbotAI* GetPlayerbotAI(Player* player);
-    std::shared_ptr<PlayerbotAI> AcquirePlayerbotAI(Player* player);
+    std::shared_ptr<PlayerbotAI> GetPlayerbotAI(Player* player);
     PlayerbotMgr* GetPlayerbotMgr(Player* player);
 
 private:
-    // An AI belongs to one logged-in Player instance, including when its GUID logs in again.
-    std::shared_mutex _playerbotsAIMutex;
-    std::unordered_map<Player*, std::shared_ptr<PlayerbotAI>> _playerbotsAIMap;
     std::unordered_map<ObjectGuid, PlayerbotAIBase*> _playerbotsMgrMap;
 };
 

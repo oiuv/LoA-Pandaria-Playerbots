@@ -235,7 +235,7 @@ public:
             gref = gref->next();
         }
 
-        players.insert(players.begin() + (players.size() + 1) / 2, master);
+        players.insert(players.begin() + players.size() / 2, master);
 
         return MoveLine(players, 0.0f, x, y, z, orientation, range);
     }
@@ -387,7 +387,7 @@ float Formation::GetFollowAngle()
 {
     Player* master = GetMaster();
     Group* group = bot->GetGroup();
-    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+    auto botAI = GET_PLAYERBOT_AI(bot);
 
     // If there's no master and no group
     if (!master && !group)

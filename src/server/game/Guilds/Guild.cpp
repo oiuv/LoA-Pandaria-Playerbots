@@ -3403,8 +3403,8 @@ void Guild::DeleteMember(ObjectGuid guid, bool isDisbanding, bool isKicked, bool
 
     if (Member* member = GetMember(guid))
         delete member;
-    if (m_members.erase(lowguid))
-        sCharacterCache->UpdateCharacterGuildId(guid, 0);
+    m_members.erase(lowguid);
+    sCharacterCache->UpdateCharacterGuildId(guid, 0);
 
     // If player not online data in data field will be loaded from guild tabs no need to update it !!
     if (player)

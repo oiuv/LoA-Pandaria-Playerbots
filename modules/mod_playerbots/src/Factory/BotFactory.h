@@ -77,7 +77,7 @@ private:
     std::optional<uint32> autoInitItemLevelLimit;
 protected:
     Player* bot;
-    PlayerbotAI* botAI;
+    std::shared_ptr<PlayerbotAI> botAI;
 };
 
 #endif

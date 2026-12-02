@@ -21462,10 +21462,7 @@ void Player::SaveToDB(bool create /*=false*/)
     if (m_session->isLogingOut() || !sWorld->getBoolConfig(CONFIG_STATS_SAVE_ONLY_ON_LOGOUT))
         _SaveStats(trans);
 
-    if (create && !GetSession()->IsBot())
-        sCharacterCache->RegisterCharacterAfterCreate(GetGUID(), GetSession()->GetAccountId(), CharacterDatabase.AsyncCommitTransaction(trans));
-    else
-        CharacterDatabase.CommitTransaction(trans);
+    CharacterDatabase.CommitTransaction(trans);
 
     // save pet (hunter pet level and experience and all type pets health/mana).
     if (Pet* pet = GetPet())
@@ -29173,20 +29170,27 @@ void Player::ResetTimeSync()
 {
     m_timeSyncTimer = 0;
     m_timeSyncClient = 0;
-    m_timeSyncServer = getMSTime();
+    m_timeSyncQueue.clear();
 }
 
 void Player::SendTimeSync()
 {
-    m_timeSyncQueue.push(m_movementCounter++);
+    // An in-process bot has no remote clock or socket. ResetTimeSync leaves its timer stopped.
+    if (GetSession()->IsBot())
+        return;
+
+    // Keep at most one minute of unanswered probes per client.
+    if (m_timeSyncQueue.size() == 6)
+        m_timeSyncQueue.pop_front();
+    uint32 const counter = m_movementCounter++;
+    m_timeSyncQueue.push_back({counter, getMSTime()});
 
     WorldPacket data(SMSG_TIME_SYNC_REQ, 4);
-    data << uint32(m_timeSyncQueue.back());
+    data << counter;
     GetSession()->SendPacket(&data);
 
     // Schedule next sync in 10 sec
     m_timeSyncTimer = 10000;
-    m_timeSyncServer = getMSTime();
 
     // #8: no client means no reply - the 60 s offline session after a socket close is not a cheater.
     if (m_timeSyncQueue.size() > 3 && !GetSession()->PlayerDisconnected())

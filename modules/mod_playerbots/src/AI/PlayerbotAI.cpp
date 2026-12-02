@@ -55,7 +55,6 @@
 #include "Playerbots.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotGuildMgr.h"
-#include "PlayerbotWorldThreadProcessor.h"
 #include "PlayerbotSpec.h"
 #include "PerformanceMonitor.h"
 #include "RandomPlayerbotMgr.h"
@@ -96,48 +95,6 @@ static bool HasConfiguredTaxiCheat()
         return false;
     }();
     return value;
-}
-
-namespace
-{
-// Sending initial login packets can re-enter the bot hook before login has finished.
-// Resolve the player again on the world thread instead of retaining a login-stack pointer.
-class BotTimeSyncResponseOperation final : public PlayerbotOperation
-{
-public:
-    BotTimeSyncResponseOperation(ObjectGuid guid, uint32 accountId, uint32 counter, uint32 clientTicks)
-        : _guid(guid), _accountId(accountId), _counter(counter), _clientTicks(clientTicks) {}
-
-    bool Execute() override
-    {
-        Player* player = ObjectAccessor::FindConnectedPlayer(_guid);
-        if (!player || !player->IsInWorld() || player->IsDuringRemoveFromWorld())
-            return false;
-
-        WorldSession* session = player->GetSession();
-        if (!session || session->GetPlayer() != player || session->GetAccountId() != _accountId ||
-            !session->IsBot() || session->PlayerLoading() || session->PlayerLogout())
-            return false;
-
-        PlayerbotAI* ai = GET_PLAYERBOT_AI(player);
-        if (!ai || ai->IsRealPlayer())
-            return false;
-
-        WorldPacket response(CMSG_TIME_SYNC_RESP, 8);
-        response << _counter << _clientTicks;
-        session->HandleTimeSyncResp(response);
-        return true;
-    }
-
-    ObjectGuid GetBotGuid() const override { return _guid; }
-    std::string GetName() const override { return "Bot time sync response"; }
-
-private:
-    ObjectGuid _guid;
-    uint32 _accountId;
-    uint32 _counter;
-    uint32 _clientTicks;
-};
 }
 
 PlayerbotChatHandler::PlayerbotChatHandler(Player* pMasterPlayer) : ChatHandler(pMasterPlayer->GetSession())
@@ -1884,7 +1841,7 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
     // bot has a real player master (not another bot)
     if (GetMaster())
     {
-        PlayerbotAI* masterBotAI = GET_PLAYERBOT_AI(GetMaster());
+        auto masterBotAI = GET_PLAYERBOT_AI(GetMaster());
         if (!masterBotAI || masterBotAI->IsRealPlayer())
             return true;
     }
@@ -1902,7 +1859,7 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
             if (member == bot)
                 continue;
 
-            PlayerbotAI* memberBotAI = GET_PLAYERBOT_AI(member);
+            auto memberBotAI = GET_PLAYERBOT_AI(member);
 
             // group member is a real player or owned by one - stay active
             if (!memberBotAI || memberBotAI->HasGameClientMaster())
@@ -1943,7 +1900,7 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
                 player->GetSession()->isLogingOut())
                 continue;
 
-            PlayerbotAI* playerAI = GET_PLAYERBOT_AI(player);
+            auto playerAI = GET_PLAYERBOT_AI(player);
             if (!playerAI || !playerAI->IsRealPlayer())
                 continue;
 
@@ -2231,14 +2188,12 @@ void PlayerbotAI::UpdateAIGroupMaster()
         SetMaster(nullptr);
     }
 
-    PlayerbotAI* masterBotAI = nullptr;
-    if (master)
-        masterBotAI = GET_PLAYERBOT_AI(master);
+    auto masterBotAI = GET_PLAYERBOT_AI(master);
 
     // Test BG master set
     if ((!master || (masterBotAI && !masterBotAI->IsRealPlayer())) && group)
     {
-        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        auto botAI = GET_PLAYERBOT_AI(bot);
         if (!botAI)
         {
             return;
@@ -2258,7 +2213,7 @@ void PlayerbotAI::UpdateAIGroupMaster()
                     !member->IsInSameRaidWith(bot))
                     continue;
 
-                PlayerbotAI* memberBotAI = GET_PLAYERBOT_AI(member);
+                auto memberBotAI = GET_PLAYERBOT_AI(member);
                 if (memberBotAI)
                 {
                     if (memberBotAI->IsRealPlayer() && !inPvpRaid)
@@ -2958,25 +2913,8 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
         return;
     }
     case SMSG_TIME_SYNC_REQ:
-    {
-        // #503: a selfbot has a real client that answers this itself (same rule as HandleTeleportAck, AC
-        // PlayerbotAI.cpp:931 "Skip acknowledgment for selfbots. The player's client handles that.").
-        if (IsRealPlayer())
-            break;
-
-        WorldSession* session = bot->GetSession();
-        if (!session || session->GetPlayer() != bot || session->PlayerLogout() || packet.size() < sizeof(uint32))
-            break;
-
-        WorldPacket request = packet;
-        uint32 counter;
-        request >> counter;
-        // The real client reports milliseconds, not Unix seconds. Dispatch after login/map updates,
-        // when SendTimeSync has also finished recording its send timestamp.
-        PlayerbotWorldThreadProcessor::instance().QueueOperation(
-            std::make_unique<BotTimeSyncResponseOperation>(bot->GetGUID(), session->GetAccountId(), counter, getMSTime()));
+        // A selfbot has a real client which answers the clock probe.
         break;
-    }
     default:
         botOutgoingPacketHandlers.AddPacket(packet);
         return;
@@ -2997,7 +2935,7 @@ bool PlayerbotAI::HasRealPlayerMaster()
 {
     if (master)
     {
-        PlayerbotAI* masterBotAI = GET_PLAYERBOT_AI(master);
+        auto masterBotAI = GET_PLAYERBOT_AI(master);
         return !masterBotAI || masterBotAI->IsRealPlayer();
     }
 
@@ -3444,9 +3382,7 @@ bool PlayerbotAI::TellMasterNoFacing(std::ostringstream& stream, PlayerbotSecuri
 bool PlayerbotAI::TellMasterNoFacing(std::string const text, PlayerbotSecurityLevel securityLevel)
 {
     Player* master = GetMaster();
-    PlayerbotAI* masterBotAI = nullptr;
-    if (master)
-        masterBotAI = GET_PLAYERBOT_AI(master);
+    auto masterBotAI = GET_PLAYERBOT_AI(master);
 
     if ((!master || (masterBotAI && !masterBotAI->IsRealPlayer())) &&
         (sPlayerbotAIConfig->randomBotSayWithoutMaster || HasStrategy("debug", BOT_STATE_NON_COMBAT)))

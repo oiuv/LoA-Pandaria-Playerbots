@@ -21,6 +21,7 @@
 #include "EstimatedLifetimeValue.h"
 #include "Formations.h"
 #include "GroupValues.h"
+#include "LineTargetValue.h"
 #include "GrindTargetValue.h"
 #include "HasTotemValue.h"
 #include "InvalidTargetValue.h"
