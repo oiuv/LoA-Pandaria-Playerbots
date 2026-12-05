@@ -5842,11 +5842,45 @@ void Unit::ApplyStatPercentBuffMod(Stats stat, float val, bool apply)
     ApplyPercentModFloatValue(UNIT_FIELD_STAT_NEG_BUFF + stat, val, apply);
 }
 
-void Unit::GetSummons(std::list<TempSummon*>& list, uint32 entry)
+void Unit::AddSummon(TempSummon const* summon)
 {
-    for (auto&& summon : m_summons)
-        if (summon->GetEntry() == entry)
-            list.push_back(summon);
+    m_summonGuids.push_back(summon->GetGUID());
+}
+
+void Unit::RemoveSummon(TempSummon const* summon)
+{
+    m_summonGuids.remove(summon->GetGUID());
+}
+
+TempSummon* Unit::ResolveSummon(ObjectGuid const& guid) const
+{
+    if (!FindMap())
+        return nullptr;
+
+    Creature* creature = ObjectAccessor::GetCreatureOrPetOrVehicle(*this, guid);
+    if (!creature || !creature->IsInWorld())
+        return nullptr;
+
+    TempSummon* summon = creature->ToTempSummon();
+    return summon && summon->GetSummonerGUID() == GetGUID() ? summon : nullptr;
+}
+
+std::vector<TempSummon*> Unit::GetSummons() const
+{
+    std::vector<TempSummon*> summons;
+    summons.reserve(m_summonGuids.size());
+    for (ObjectGuid const& guid : m_summonGuids)
+        if (TempSummon* summon = ResolveSummon(guid))
+            summons.push_back(summon);
+    return summons;
+}
+
+void Unit::GetSummons(std::list<TempSummon*>& list, uint32 entry) const
+{
+    for (ObjectGuid const& guid : m_summonGuids)
+        if (TempSummon* summon = ResolveSummon(guid))
+            if (summon->GetEntry() == entry)
+                list.push_back(summon);
 }
 
 void Unit::_RegisterDynObject(DynamicObject* dynObj)
@@ -13966,11 +14000,13 @@ void Unit::RemoveFromWorld()
 
         if (GetTypeId() == TYPEID_PLAYER)
         {
-            while (!m_summons.empty())
+            while (!m_summonGuids.empty())
             {
-                auto summon = m_summons.front();
-                m_summons.pop_front();
-                summon->UnSummon();
+                ObjectGuid guid = m_summonGuids.front();
+                m_summonGuids.pop_front();
+                // A summon may have left the map before it could unregister from this owner.
+                if (TempSummon* summon = ResolveSummon(guid))
+                    summon->UnSummon();
             }
         }
 

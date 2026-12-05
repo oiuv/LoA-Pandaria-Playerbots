@@ -80,7 +80,7 @@ void Unit::UpdateCastingSpeed()
     {
         if (Pet* pet = player->GetPet())
             pet->UpdateCastingSpeed();
-        for (auto&& it : m_summons)
+        for (auto&& it : GetSummons())
             if (it->IsPetGuardianStuff() || it->IsTotem())
                 it->UpdateCastingSpeed();
     }
@@ -181,7 +181,7 @@ void Unit::UpdateAttackSpeed(WeaponAttackType att)
 
     if (att == BASE_ATTACK)
     {
-        for (auto&& it : m_summons)
+        for (auto&& it : GetSummons())
         {
             if (it->IsPetGuardianStuff())
             {
@@ -354,7 +354,7 @@ void Player::UpdateSpellDamageAndHealingBonus()
     if (Pet* pet = GetPet())
         pet->UpdateAttackPowerAndDamage();
 
-    for (auto&& it : m_summons)
+    for (auto&& it : GetSummons())
         if (it->IsPetGuardianStuff())
             it->UpdateAttackPowerAndDamage();
 
