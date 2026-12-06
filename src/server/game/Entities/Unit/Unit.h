@@ -2216,10 +2216,10 @@ public:
         return m_transform;
     }
 
-    void AddSummon(TempSummon const* summon);
-    void RemoveSummon(TempSummon const* summon);
-    void GetSummons(std::list<TempSummon*>& list, uint32 entry) const;
-    std::vector<TempSummon*> GetSummons() const;
+    void AddSummon(TempSummon* summon) { m_summons.push_back(summon); }
+    void RemoveSummon(TempSummon* summon) { m_summons.remove(summon); }
+    void GetSummons(std::list<TempSummon*>& list, uint32 entry);
+    std::list<TempSummon*> const& GetSummons() const { return m_summons; }
 
     // DynamicObject management
     void _RegisterDynObject(DynamicObject* dynObj);
@@ -2629,8 +2629,7 @@ protected:
 
     int32 m_procDeep;
 
-    TempSummon* ResolveSummon(ObjectGuid const& guid) const;
-    std::list<ObjectGuid> m_summonGuids;
+    std::list<TempSummon*> m_summons;
 
     typedef std::list<DynamicObject*> DynObjectList;
     DynObjectList m_dynObj;
