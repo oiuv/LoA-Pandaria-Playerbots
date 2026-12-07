@@ -87,6 +87,7 @@ bool InviteToGroupAction::Invite(Player* inviter, Player* player)
         group = new Group();
         if (!group->AddLeaderInvite(inviter) || !group->AddInvite(player))
         {
+            group->RemoveAllInvites();
             delete group;
             return false;
         }
