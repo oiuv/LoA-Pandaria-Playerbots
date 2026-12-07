@@ -5164,14 +5164,18 @@ void Unit::UnbindAura(Aura* aura)
     auto listit = m_boundAuras.find(aura->GetId());
     if (listit == m_boundAuras.end())
     {
-        TC_LOG_ERROR("shitlog", "Unit::UnbindAura listit == m_boundAuras.end() aura: %u, caster: " UI64FMTD " (entry: %u)\n" , aura->GetId(), GetGUID().GetRawValue(), GetEntry());
+        TC_LOG_ERROR("shitlog", "Unit::UnbindAura missing spell key: spell=%u aura=%p binder=" UI64FMTD
+            " caster=" UI64FMTD " owner=" UI64FMTD " bound=%u", aura->GetId(), static_cast<void*>(aura),
+            GetGUID().GetRawValue(), aura->GetCasterGUID().GetRawValue(), aura->GetOwner()->GetGUID().GetRawValue(), uint32(aura->IsBoundToCaster()));
         return;
     }
-    auto& list = m_boundAuras[aura->GetId()];
+    auto& list = listit->second;
     auto it = std::find(list.begin(), list.end(), aura);
     if (it == list.end())
     {
-        TC_LOG_ERROR("shitlog", "Unit::UnbindAura it == list.end() aura: %u, caster: " UI64FMTD " (entry: %u)\n", aura->GetId(), GetGUID().GetRawValue(), GetEntry());
+        TC_LOG_ERROR("shitlog", "Unit::UnbindAura missing aura: spell=%u aura=%p binder=" UI64FMTD
+            " caster=" UI64FMTD " owner=" UI64FMTD " bound=%u size=%zu", aura->GetId(), static_cast<void*>(aura),
+            GetGUID().GetRawValue(), aura->GetCasterGUID().GetRawValue(), aura->GetOwner()->GetGUID().GetRawValue(), uint32(aura->IsBoundToCaster()), list.size());
         return;
     }
     list.erase(it);
