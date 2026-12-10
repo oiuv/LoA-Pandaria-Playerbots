@@ -1013,8 +1013,101 @@ enum Aledis
 // };
 
 
+// Quest 10838: defend the device, then take a reading from its existing gossip menu.
+namespace DemoniacScryer
+{
+    enum : uint32
+    {
+        Quest = 10838, Reading = 31607, Menu = 8510,
+        Wardling = 22259, FelWarden = 22273, Buttress = 22267,
+        SuccessVisual = 38724, Visitation = 38708,
+        NextWave = 1
+    };
+}
+
+struct npc_demoniac_scryer : public ScriptedAI
+{
+    explicit npc_demoniac_scryer(Creature* creature) : ScriptedAI(creature), summons(me) { }
+
+    void IsSummonedBy(Unit* /*summoner*/) override
+    {
+        me->SetReactState(REACT_PASSIVE);
+        SetCombatMovement(false);
+        events.ScheduleEvent(DemoniacScryer::NextWave, 15s);
+    }
+
+    void JustSummoned(Creature* summon) override
+    {
+        summons.Summon(summon);
+        if (summon->GetEntry() != DemoniacScryer::Buttress)
+            summon->AI()->AttackStart(me);
+    }
+
+    void SummonedCreatureDespawn(Creature* summon) override { summons.Despawn(summon); }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        events.Reset();
+        summons.DespawnAll();
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        events.Update(diff);
+        if (events.ExecuteEvent() != DemoniacScryer::NextWave)
+            return;
+
+        // The original event sends fourteen waves, fifteen seconds apart.
+        if (++wave == 15)
+        {
+            summons.DespawnAll();
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+            DoCastSelf(DemoniacScryer::SuccessVisual, true);
+            me->SetFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+            me->DespawnOrUnsummon(90000);
+            return;
+        }
+
+        SummonAt(DemoniacScryer::Wardling, 12.0f, frand(0.0f, 2.0f * float(M_PI)));
+        switch (wave)
+        {
+            case 3:  SummonAt(DemoniacScryer::Buttress, 5.0f, 0.0f); break;
+            case 6:  SummonAt(DemoniacScryer::Buttress, 5.0f, float(M_PI)); break;
+            case 9:  SummonAt(DemoniacScryer::FelWarden, 12.0f, frand(0.0f, 2.0f * float(M_PI))); break;
+            case 10: SummonAt(DemoniacScryer::Buttress, 5.0f, float(M_PI) / 2.0f); break;
+            case 13: SummonAt(DemoniacScryer::Buttress, 5.0f, -float(M_PI) / 2.0f); break;
+        }
+        events.ScheduleEvent(DemoniacScryer::NextWave, 15s);
+    }
+
+    bool OnGossipSelect(Player* player, uint32 menuId, uint32 option) override
+    {
+        if (menuId != DemoniacScryer::Menu || option != 0)
+            return false;
+
+        CloseGossipMenuFor(player);
+        if (me->IsAlive() && me->HasFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP) &&
+            player->GetQuestStatus(DemoniacScryer::Quest) == QUEST_STATUS_INCOMPLETE &&
+            !player->HasItemCount(DemoniacScryer::Reading, 1))
+            player->CastSpell(player, DemoniacScryer::Visitation, true);
+
+        return true;
+    }
+
+private:
+    void SummonAt(uint32 entry, float distance, float angle)
+    {
+        me->SummonCreature(entry, me->GetFirstCollisionPosition(distance, angle), TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 4min);
+    }
+
+    SummonList summons;
+    EventMap events;
+    uint8 wave = 0;
+};
+
 void AddSC_hellfire_peninsula()
 {
+    RegisterCreatureAI(npc_demoniac_scryer);
     new npc_aeranas();
     //new npc_ancestral_wolf();
     new npc_wounded_blood_elf();
