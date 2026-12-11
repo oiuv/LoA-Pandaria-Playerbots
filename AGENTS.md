@@ -18,7 +18,7 @@ The fork also retains `2026_11_30_00_world_darkened_horror_health.sql` in its mi
 
 ## Production configuration
 
-The operator's inventory is `G:\LoA-Pandaria-Playerbots-Server\CONFIG-CHANGES.md`. The baselines are [worldserver.conf.dist](src/server/worldserver/worldserver.conf.dist) and [playerbots.conf.dist](modules/mod_playerbots/config/playerbots.conf.dist). Keep deployment overrides in the active `.conf` files and credentials on the host.
+The tables below list the production overrides for this realm. For the shipped defaults, see [worldserver.conf.dist](src/server/worldserver/worldserver.conf.dist) and [playerbots.conf.dist](modules/mod_playerbots/config/playerbots.conf.dist). Keep deployment overrides in the active `.conf` files and credentials on the host.
 
 ### World server
 
@@ -55,7 +55,7 @@ Production also sets these `AiPlayerbot.AltMaintenance` suffixes to `1`: `Bags`,
 
 ## Local build and verification
 
-After **every server build**, deploy that build to `G:\LoA-Pandaria-Playerbots-Server` and test it locally. Mirror the production gameplay, logging and watchdog settings above. Keep the local database connections, credentials and data paths. The three intentional gameplay differences are in the active local `playerbots.conf`. Keep their shipped defaults so the test realm exercises automatic bot login:
+After **every server build**, deploy the binaries to your local test realm and verify them there. Choose local settings for the test being run. Production values above are a reference. Preserve local database connections, credentials and data paths. The current test setup uses `MaxCoreStuckTime = 0` in the active local worldserver configuration for slow bot startups and the following values in the active local `playerbots.conf` for automatic bot login:
 
 ```ini
 AiPlayerbot.RandomBotAutologin = 1
@@ -63,8 +63,8 @@ AiPlayerbot.MinRandomBots = 500
 AiPlayerbot.MaxRandomBots = 500
 ```
 
-The local startup scripts reference both `worldserver.conf` and `worldserver.verify.conf`. Keep their production overrides in sync. Local infrastructure also has its own `DataDir`, `SourceDirectory` and `MySQLExecutable`. The test host disables `SOAP.Enabled`, `BeepAtStart` and `FlashAtStart` and uses `Logger.playerbots = 3,Console Server` for diagnostics.
+Set `DataDir`, `SourceDirectory` and `MySQLExecutable` to paths on the test host. If you use multiple worldserver configurations, apply shared test settings to each active configuration. The test host disables `SOAP.Enabled`, `BeepAtStart` and `FlashAtStart` and uses `Logger.playerbots = 3,Console Server` for diagnostics.
 
 1. Configure the existing out-of-source build with `cmake -S . -B build`. Build both programs with `cmake --build build --config RelWithDebInfo --target worldserver authserver`.
-2. Shut down the local realm cleanly. Run its `update-from-oiuvbot.ps1 -UseExistingBuild` with PowerShell 7. Check the revision, paired EXE/PDB files, and the upload ZIP under `build/bin/`. The updater backs up changed binaries and affected local databases before applying pending SQL.
-3. Start `authserver` and `worldserver` with the active local configs. Wait for `World initialized` and bot startup, then run `python headless.py --host 127.0.0.1 --account TESTACC --cmd login` from `contrib/headless-client/` with `MOP_PASSWORD` set for a local test account. This verifies both server handshakes. Exercise any changed gameplay separately and report what was tested. The operator deploys the ZIP to production.
+2. Shut down the local realm cleanly. Back up the binaries and affected test databases, deploy the new binaries with their matching PDBs on Windows, and apply pending SQL to the corresponding databases. Check the deployed revision and include matching symbols in the release package.
+3. Start `authserver` and `worldserver` with the active local configs. Wait for `World initialized` and bot startup, then run `python headless.py --host 127.0.0.1 --account TESTACC --cmd login` from `contrib/headless-client/` with `MOP_PASSWORD` set for a local test account. This verifies both server handshakes. Exercise any changed gameplay separately and report what was tested. The operator deploys the release package to production.
