@@ -405,6 +405,10 @@ void AddSC_battle_pay_items()
     new battle_pay_gold<BATTLE_PAY_GOLD_30K>("battle_pay_gold_30k");
     new battle_pay_gold<BATTLE_PAY_GOLD_80K>("battle_pay_gold_80k");
     new battle_pay_gold<BATTLE_PAY_GOLD_150K>("battle_pay_gold_150k");
+    new battle_pay_level<60>("battle_pay_service_level_60");
+    new battle_pay_level<70>("battle_pay_service_level_70");
+    new battle_pay_level<80>("battle_pay_service_level_80");
+    new battle_pay_level<85>("battle_pay_service_level_85");
     new battle_pay_level<90>("battle_pay_service_level_90");
     new battle_pay_service<AT_LOGIN_RENAME>("battle_pay_service_rename");
     new battle_pay_service<AT_LOGIN_CHANGE_FACTION>("battle_pay_service_change_faction");
