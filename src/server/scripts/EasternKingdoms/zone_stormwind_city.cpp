@@ -500,6 +500,12 @@ namespace StormwindInvestigation
         return false;
     }
 
+    static Creature* GetEscort(Player* player)
+    {
+        Creature* prince = ObjectAccessor::GetCreature(*player, player->m_SummonSlot[SUMMON_SLOT_QUEST]);
+        return prince && prince->GetEntry() == EscortPrince && prince->GetPrivateObjectOwner() == player->GetGUID() ? prince : nullptr;
+    }
+
     struct npc_stormwind_prince_anduin : public ScriptedAI
     {
         explicit npc_stormwind_prince_anduin(Creature* creature) : ScriptedAI(creature) { }
@@ -512,14 +518,14 @@ namespace StormwindInvestigation
             player->PlayerTalkClass->SendCloseGossip();
             if (player->GetQuestStatus(MySonThePrince) == QUEST_STATUS_INCOMPLETE)
                 player->CastSpell(player, IntroduceAnduin, true);
-            else if (NeedsEscort(player))
+            else if (NeedsEscort(player) && !GetEscort(player))
                 player->CastSpell(player, SummonAnduin, true);
             return true;
         }
 
         void OnQuestAccept(Player* player, Quest const* quest) override
         {
-            if (me->GetEntry() == ThroneRoomPrince && quest->GetQuestId() == PeasantProblems)
+            if (me->GetEntry() == ThroneRoomPrince && quest->GetQuestId() == PeasantProblems && !GetEscort(player))
                 player->CastSpell(player, SummonAnduin, true);
         }
 
@@ -528,6 +534,7 @@ namespace StormwindInvestigation
             // Spell 82823 creates a personal quest summon in the throne room.
             if (me->GetEntry() == EscortPrince && owner->IsPlayer())
             {
+                me->setActive(true, ActiveFlags::Script);
                 me->SetReactState(REACT_PASSIVE);
                 me->GetMotionMaster()->MoveFollow(owner, 2.0f, PET_FOLLOW_ANGLE);
             }
@@ -562,6 +569,20 @@ namespace StormwindInvestigation
             if (player->GetQuestStatus(TheUsualSuspects) != QUEST_STATUS_INCOMPLETE)
                 _questioned.clear();
 
+            // The player can cross the city on a flying mount. Catch up on landing
+            // if normal follow lost the player outside the prince's update range.
+            if (me->GetDistance(player) > 30.0f)
+            {
+                if (!player->IsBeingTeleported() && !player->IsFlying() && !player->IsFalling() &&
+                    !player->IsInFlight() && !player->GetTransport() && !player->GetVehicle())
+                {
+                    me->StopMoving();
+                    me->NearTeleportTo(player->GetPositionX(), player->GetPositionY(), player->GetPositionZ(), player->GetOrientation());
+                    me->GetMotionMaster()->MoveFollow(player, 2.0f, PET_FOLLOW_ANGLE);
+                }
+                return;
+            }
+
             if (player->GetQuestStatus(RallyingTheFleet) == QUEST_STATUS_INCOMPLETE)
                 CheckArrival(player, SupplySergeantGraves, RallyingTheFleet);
             if (player->GetQuestStatus(PeasantProblems) == QUEST_STATUS_INCOMPLETE)
@@ -577,7 +598,7 @@ namespace StormwindInvestigation
 
         void QuestionWorker(Player* player, Creature* worker)
         {
-            if (me->GetPrivateObjectOwner() != player->GetGUID() || !me->IsWithinDistInMap(worker, 30.0f))
+            if (!me->IsWithinDistInMap(worker, 30.0f))
                 return;
             if (!_questioned.insert(worker->GetGUID()).second)
                 return;
@@ -603,10 +624,9 @@ namespace StormwindInvestigation
             if (!result || !player || player->GetQuestStatus(TheUsualSuspects) != QUEST_STATUS_INCOMPLETE)
                 return;
 
-            if (Creature* prince = ObjectAccessor::GetCreature(*player, player->m_SummonSlot[SUMMON_SLOT_QUEST]))
-                if (prince->GetEntry() == EscortPrince)
-                    if (auto* ai = CAST_AI(npc_stormwind_prince_anduin, prince->AI()))
-                        ai->QuestionWorker(player, me);
+            if (Creature* prince = GetEscort(player))
+                if (auto* ai = CAST_AI(npc_stormwind_prince_anduin, prince->AI()))
+                    ai->QuestionWorker(player, me);
         }
     };
 }
