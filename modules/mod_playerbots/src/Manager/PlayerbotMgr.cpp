@@ -60,6 +60,7 @@
 #include <sstream>
 #include <unordered_map>
 
+void PlayerbotPrepareFarTeleport(Player* bot, uint32 destMapId);
 
 PlayerbotHolder::PlayerbotHolder() : PlayerbotAIBase(false) {}
 class PlayerbotLoginQueryHolder : public LoginQueryHolder
@@ -629,6 +630,10 @@ void PlayerbotHolder::OnBotLogin(Player* const bot)
 
     if (master)
     {
+        // A class recruit may still be in a racial starting zone after initialization.
+        auto const request = botLoading->find(bot->GetGUID());
+        if (request != botLoading->end() && request->second)
+            PlayerbotPrepareFarTeleport(bot, master->GetMapId());
         bot->TeleportTo(master->GetWorldLocation());
     }
 
