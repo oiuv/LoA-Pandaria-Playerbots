@@ -32,6 +32,7 @@ EndContentData */
 #include "PetDefines.h"
 #include "ScriptedGossip.h"
 #include "Player.h"
+#include "TemporarySummon.h"
 
 /*######
 ## npc_lord_gregor_lescovar
@@ -502,8 +503,13 @@ namespace StormwindInvestigation
 
     static Creature* GetEscort(Player* player)
     {
-        Creature* prince = ObjectAccessor::GetCreature(*player, player->m_SummonSlot[SUMMON_SLOT_QUEST]);
-        return prince && prince->GetEntry() == EscortPrince && prince->GetPrivateObjectOwner() == player->GetGUID() ? prince : nullptr;
+        // Spell 82823 uses WorldObject::SummonCreature without a summon slot.
+        for (TempSummon* summon : player->GetSummons())
+            if (summon->GetEntry() == EscortPrince && summon->GetPrivateObjectOwner() == player->GetGUID() &&
+                summon->IsInMap(player) && summon->IsAlive())
+                return summon;
+
+        return nullptr;
     }
 
     struct npc_stormwind_prince_anduin : public ScriptedAI
