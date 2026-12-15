@@ -487,6 +487,7 @@ namespace StormwindInvestigation
         EscortPrince          = 44293,
         SupplySergeantGraves  = 44749,
         FarmerWollerton       = 44807,
+        IntroductionCredit    = 44692,
         WorkerCredit          = 44827,
         IntroduceAnduin       = 83451,
         SummonAnduin          = 82823,
@@ -523,7 +524,13 @@ namespace StormwindInvestigation
 
             player->PlayerTalkClass->SendCloseGossip();
             if (player->GetQuestStatus(MySonThePrince) == QUEST_STATUS_INCOMPLETE)
-                player->CastSpell(player, IntroduceAnduin, true);
+            {
+                // Peasant Problems can be accepted first. Spell 83451 would summon a second prince.
+                if (GetEscort(player))
+                    player->KilledMonsterCredit(IntroductionCredit);
+                else
+                    player->CastSpell(player, IntroduceAnduin, true);
+            }
             else if (NeedsEscort(player) && !GetEscort(player))
                 player->CastSpell(player, SummonAnduin, true);
             return true;
