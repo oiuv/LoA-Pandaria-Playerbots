@@ -206,6 +206,7 @@ public:
     {
         if (PlayerbotMgr* playerbotMgr = GET_PLAYERBOT_MGR(player))
         {
+            playerbotMgr->CancelPendingBotLogins();
             auto botAI = GET_PLAYERBOT_AI(player);
             if (!botAI || botAI->IsRealPlayer())
             {

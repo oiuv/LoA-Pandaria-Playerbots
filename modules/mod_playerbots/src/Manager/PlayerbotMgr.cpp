@@ -170,7 +170,9 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
         return;
     bool const addclass = pending->second != 0;
     auto const guildId = addclass ? sCharacterCache->GetCharacterGuildIdByGuid(botGUID) : 0;
-    if ((guildAccessRequired && !CanControlGuildBot(masterPlayer, botGUID)) ||
+    // The same account can be back in game with a different manager by the time the query returns.
+    if ((masterAccount && GET_PLAYERBOT_MGR(masterPlayer) != this) ||
+        (guildAccessRequired && !CanControlGuildBot(masterPlayer, botGUID)) ||
         (addclass && guildId && PlayerbotGuildMgr::instance().IsRealGuild(guildId)))
     {
         botLoading->erase(botGUID);
@@ -214,10 +216,10 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
     if (!allowed)
         out << "Failure: You are not allowed to control bot " << bot->GetName().c_str();
 
-    if (allowed && masterSession && masterPlayer)
+    if (allowed && masterAccount)
     {
         PlayerbotMgr* mgr = GET_PLAYERBOT_MGR(masterPlayer);
-        if (!mgr)
+        if (mgr != this || !botLoading->contains(botGUID))
         {
             allowed = false;
             out << "Failure: Playerbot manager unavailable";

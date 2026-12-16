@@ -91,6 +91,7 @@ public:
     void HandleMasterOutgoingPacket(WorldPacket const& packet);
     void HandleCommand(uint32 type, std::string const text);
     void OnPlayerLogin(Player* player);
+    void CancelPendingBotLogins() { botLoading->clear(); }
     void CancelLogout();
 
     void UpdateAIInternal(uint32 elapsed, bool minimal = false) override;
