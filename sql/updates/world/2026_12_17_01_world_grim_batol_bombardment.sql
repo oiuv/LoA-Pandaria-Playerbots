@@ -4,8 +4,9 @@ SET `ScriptName` = 'npc_grim_batol_battered_red_drake', `npcflag` = `npcflag` | 
 WHERE `entry` = 39294;
 UPDATE `creature_template_addon` SET `auras` = NULL WHERE `entry` = 39294 AND `auras` = '79377';
 
-DELETE FROM `npc_spellclick_spells` WHERE `npc_entry` = 39294 AND `spell_id` = 80343;
-INSERT INTO `npc_spellclick_spells` (`npc_entry`, `spell_id`, `cast_flags`, `user_type`) VALUES (39294, 80343, 1, 1);
+-- Seat 7608 does not allow automatic entry in 5.4.8. Request seat zero explicitly.
+DELETE FROM `npc_spellclick_spells` WHERE `npc_entry` = 39294 AND `spell_id` IN (80343, 84683);
+INSERT INTO `npc_spellclick_spells` (`npc_entry`, `spell_id`, `cast_flags`, `user_type`) VALUES (39294, 84683, 1, 1);
 
 DELETE FROM `creature_template_movement` WHERE `CreatureId` = 39294;
 INSERT INTO `creature_template_movement` (`CreatureId`, `Ground`, `Swim`, `Flight`, `Rooted`) VALUES (39294, 0, 0, 1, 0);
