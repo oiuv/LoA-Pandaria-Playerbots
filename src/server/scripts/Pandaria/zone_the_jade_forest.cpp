@@ -4483,7 +4483,7 @@ namespace JadeReport
                 {
                     if (!player->IsInWorld() || !player->IsAlive() || player->GetVehicle() || player->GetMapId() != 870)
                         return;
-                    SpellTargetPosition const* dest = sSpellMgr->GetSpellTargetPosition(spell, EFFECT_1);
+                    SpellTargetPosition const* dest = sSpellMgr->GetSpellTargetPosition(spell, EFFECT_0);
                     if (!dest || !player->IsWithinDist3d(dest->target_X, dest->target_Y, dest->target_Z, 25.0f))
                         return;
                     for (Report const& scene : Reports)

@@ -1,16 +1,16 @@
 -- SI:7 reports. Use the Teleport In spells and the corresponding Pandaria
 -- destinations from TrinityCore spell_target_position (build 27356).
--- In 5.4.8 the teleport is effect 1; effect 0 is the report aura.
+-- In 5.4.8 the teleport is effect 0 (target B = 17); effect 1 is the report aura.
 INSERT INTO `quest_template_addon` (`ID`, `SourceSpellID`) VALUES
 (29733, 103428), (29725, 103239), (29726, 103563), (29727, 103608)
 ON DUPLICATE KEY UPDATE `SourceSpellID` = VALUES(`SourceSpellID`);
 
-DELETE FROM `spell_target_position` WHERE `id` IN (103428, 103239, 103563, 103608) AND `effIndex` = 1;
+DELETE FROM `spell_target_position` WHERE `id` IN (103428, 103239, 103563, 103608) AND `effIndex` = 0;
 INSERT INTO `spell_target_position` (`id`, `effIndex`, `target_map`, `target_position_x`, `target_position_y`, `target_position_z`, `target_orientation`) VALUES
-(103428, 1, 870, 274.425, -2009.81, 69.6661, 0),
-(103239, 1, 870, 717.102, -2111.16, 64.7809, 1.57),
-(103563, 1, 870, 1517.21, -1215, 238.093, 5.9),
-(103608, 1, 870, 1133.93, -599.199, 397.124, 1.84);
+(103428, 0, 870, 274.425, -2009.81, 69.6661, 0),
+(103239, 0, 870, 717.102, -2111.16, 64.7809, 1.57),
+(103563, 0, 870, 1517.21, -1215, 238.093, 5.9),
+(103608, 0, 870, 1133.93, -599.199, 397.124, 1.84);
 
 DELETE FROM `spell_script_names` WHERE `ScriptName` = 'spell_jade_start_report';
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
