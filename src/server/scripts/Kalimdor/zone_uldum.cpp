@@ -1006,7 +1006,8 @@ public:
             player->IsInCombat() || player->GetVehicle() || !player->IsWithinDistInMap(keg, 8.0f))
             return true;
 
-        player->CastSpell(player, 84299, true); // Lit Fuse
+        if (Aura* fuse = player->AddAura(84299, player)) // Lit Fuse
+            fuse->SetDuration(3500);
         player->m_Events.AddLambdaEventAtOffset([player]()
         {
             if (!player->IsInWorld() || !player->IsAlive() || player->GetMapId() != 1)
