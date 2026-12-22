@@ -1158,30 +1158,39 @@ class spell_hyjal_place_drake_skull : public SpellScript
 {
     PrepareSpellScript(spell_hyjal_place_drake_skull);
 
-    Creature* GetBroodmother(Player* player) const
+    GameObject* GetFeedingGrounds(Player* player) const
     {
-        if (!player || player->GetMapId() != 1 || player->GetQuestStatus(25553) != QUEST_STATUS_INCOMPLETE ||
-            !player->FindNearestGameObject(203063, 30.0f))
+        if (!player || player->GetMapId() != 1 || player->GetQuestStatus(25553) != QUEST_STATUS_INCOMPLETE)
             return nullptr;
 
-        return player->FindNearestCreature(40974, 80.0f);
+        return player->FindNearestGameObject(203063, 30.0f);
     }
 
     SpellCastResult CheckCast()
     {
-        Creature* drake = GetBroodmother(GetCaster()->ToPlayer());
-        if (!drake)
+        Player* player = GetCaster()->ToPlayer();
+        if (!GetFeedingGrounds(player))
             return SPELL_FAILED_NOT_HERE;
 
-        return drake->IsInCombat() ? SPELL_FAILED_NOT_READY : SPELL_CAST_OK;
+        for (TempSummon* summon : player->GetSummons())
+            if (summon->GetEntry() == 40974 && summon->IsAlive() && summon->IsInMap(player))
+                return SPELL_FAILED_NOT_READY;
+
+        return SPELL_CAST_OK;
     }
 
     void Lure()
     {
         Player* player = GetCaster()->ToPlayer();
-        if (Creature* drake = GetBroodmother(player))
-            if (!drake->IsInCombat())
-                drake->AI()->AttackStart(player);
+        GameObject* skull = GetFeedingGrounds(player);
+        if (!skull)
+            return;
+
+        // Spawn 300797 is disabled. Bring the broodmother to the carcasses
+        // for this player only, leaving the normal kill objective intact.
+        if (Creature* drake = player->SummonCreature(40974, skull->GetPosition(),
+            TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 60s, 0, player->GetGUID()))
+            drake->AI()->AttackStart(player);
     }
 
     void Register() override
