@@ -9,6 +9,7 @@
 // Adapted from AC mod-playerbots, Ai/Raid at 43b4ac64.
 // Each rule runs only on its own map. Recheck the mechanic when the queued
 // action executes: a cast can end or a minion can lose its aura in the meantime.
+#include "AttackActions.h"
 #include "EncounterHelpers.h"
 #include "GameObject.h"
 #include "Group.h"
@@ -38,6 +39,14 @@ public:
     using MovementAction::MoveTo;
 
     void StopAtWreath() { AI_VALUE(LastMovement&, "last movement").Set(nullptr); }
+};
+
+// Keep the module's ordinary target validation, pet handling and selection.
+class MalygosAttack : public AttackAction
+{
+public:
+    MalygosAttack(PlayerbotAI* ai) : AttackAction(ai, "eoe malygos target") {}
+    using AttackAction::Attack;
 };
 
 using Reaction = bool (*)(Player*, PlayerbotAI*, RaidMovement*);
@@ -478,6 +487,139 @@ bool SavianaFlank(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
     return !movement || movement->Move(bot->GetAngle(x, y), step);
 }
 
+bool BloodboilFront(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    if (PlayerBotSpec::IsMelee(bot) || bot->HasAura(40604))
+        return false;
+
+    Unit* boss = EncounterHelpers::GetFirstAliveUnitByEntry(ai, 22948);
+    Aura* rage = boss ? boss->GetAura(40594) : nullptr;
+    Unit* target = boss ? boss->GetVictim() : nullptr;
+    if (!rage || !target || !target->IsPlayer() || !target->HasAura(40604) || bot->GetExactDist2d(target) >= 15.0f)
+        return false;
+
+    if (rage->GetMaxDuration() - rage->GetDuration() >= 5000 && !boss->HasInArc(float(M_PI), bot))
+        return false;
+    if (!movement)
+        return true;
+
+    // AC BTActions.cpp:1127. Step perpendicular to the boss-victim axis
+    // instead of running through the smash cone to reach the far side.
+    float const angle = boss->GetAngle(target);
+    float const dx = bot->GetPositionX() - target->GetPositionX();
+    float const dy = bot->GetPositionY() - target->GetPositionY();
+    float const along = dx * std::cos(angle) + dy * std::sin(angle);
+    float const across = dy * std::cos(angle) - dx * std::sin(angle);
+    float const side = across < 0.0f ? -1.0f : 1.0f;
+    float const step = side * std::sqrt(std::max(0.0f, 16.0f * 16.0f - along * along)) - across;
+    bot->CastStop();
+    return movement->MoveTo(564, bot->GetPositionX() - step * std::sin(angle),
+        bot->GetPositionY() + step * std::cos(angle), bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_FORCED, true);
+}
+
+bool FelmystGasNova(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    constexpr uint32 massDispel = 32375;
+    Group* group = bot->GetGroup();
+    if (!group || bot->GetClass() != CLASS_PRIEST || !bot->HasSpell(massDispel))
+        return false;
+
+    Unit* boss = EncounterHelpers::GetFirstAliveUnitByEntry(ai, 25038);
+    if (!boss || !boss->IsInCombat() || boss->IsFlying())
+        return false;
+
+    Player* closest = nullptr;
+    float range = std::numeric_limits<float>::max();
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !member->IsInMap(bot) || !member->HasAura(45855))
+            continue;
+        if (float const distance = bot->GetExactDist(member); distance < range)
+        {
+            range = distance;
+            closest = member;
+        }
+    }
+
+    // The MoP CastSpell path sets the destination to the selected member.
+    return closest && ai->CanCastSpell(massDispel, closest) && (!movement || ai->CastSpell(massDispel, closest));
+}
+
+bool GluthTaunt(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    if (!PlayerBotSpec::IsTank(bot) || EncounterHelpers::GetGroupAssistTank(bot, 0) != bot)
+        return false;
+
+    Unit* boss = EncounterHelpers::GetFirstAliveUnitByEntry(ai, 15932);
+    Player* tank = EncounterHelpers::GetGroupMainTank(bot);
+    if (!boss || !tank || tank == bot || boss->GetVictim() != tank ||
+        ai->GetAiObjectContext()->GetValue<Unit*>("current target")->Get() != boss)
+        return false;
+
+    Aura* wound = tank->GetAura(25646);
+    if (!wound)
+        wound = tank->GetAura(54378);
+    if (!wound || wound->GetStackAmount() < 5)
+        return false;
+
+    // AC's "taunt spell" alias is class-specific here. Resolve the actual
+    // MoP taunt on Gluth rather than taunting an unrelated current target.
+    char const* taunt = nullptr;
+    switch (bot->GetClass())
+    {
+        case CLASS_WARRIOR: taunt = "taunt"; break;
+        case CLASS_DRUID: taunt = "growl"; break;
+        case CLASS_DEATH_KNIGHT: taunt = "dark command"; break;
+        case CLASS_PALADIN: taunt = "hand of reckoning"; break;
+        case CLASS_MONK: taunt = "provoke"; break;
+        default: return false;
+    }
+    return ai->CanCastSpell(taunt, boss) && (!movement || ai->CastSpell(taunt, boss));
+}
+
+bool MalygosTarget(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    if (PlayerBotSpec::IsHeal(bot) || bot->GetVehicleBase())
+        return false;
+
+    // During phase two Malygos is not selectable. Do not depend on him
+    // being in the possible attack target list to identify the two adds.
+    Unit* boss = bot->FindNearestCreature(28859, 200.0f);
+    if (!boss || !boss->IsInCombat())
+        return false;
+
+    bool const ranged = PlayerBotSpec::IsRangedDps(bot);
+    Unit* target = nullptr;
+    Unit* current = ai->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (boss->HealthAbovePct(50))
+        target = boss;
+    else
+    {
+        for (ObjectGuid const& guid : ai->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->RefGet())
+        {
+            Unit* add = ai->GetUnit(guid);
+            if (!add || !add->IsAlive() || !add->IsInCombat() || !bot->IsValidAttackTarget(add))
+                continue;
+
+            if (ranged && add->GetEntry() == 30249)
+            {
+                target = add; // Scion of Eternity
+                break;
+            }
+            if (add->GetEntry() == 30245) // Nexus Lord
+                target = add;
+        }
+    }
+
+    if (!target || (current && current->IsAlive() && current->GetEntry() == target->GetEntry()) ||
+        !bot->IsValidAttackTarget(target) || !bot->IsWithinLOSInMap(target))
+        return false;
+
+    return !movement || MalygosAttack(ai).Attack(target);
+}
+
 RaidRule const LegacyRules[] =
 {
     { "mc move from group", 409, ACTION_EMERGENCY + 5, LivingBomb },
@@ -505,7 +647,11 @@ RaidRule const LegacyRules[] =
     { "magtheridon debris", 544, ACTION_EMERGENCY + 1, MagtheridonDebris },
     { "razorscale sentinel whirlwind", 603, ACTION_RAID + 3, SentinelWhirlwind },
     { "sindragosa blistering cold", 631, ACTION_EMERGENCY + 2, BlisteringCold },
-    { "saviana avoid front", 724, ACTION_RAID, SavianaFlank }
+    { "saviana avoid front", 724, ACTION_RAID, SavianaFlank },
+    { "bloodboil fel rage frontal", 564, ACTION_RAID + 2, BloodboilFront },
+    { "felmyst gas nova mass dispel", 580, ACTION_RAID + 3, FelmystGasNova },
+    { "gluth mortal wound swap", 533, ACTION_RAID + 1, GluthTaunt },
+    { "eoe malygos target", 616, ACTION_RAID + 1, MalygosTarget }
 };
 
 class LegacyRaidStrategy : public Strategy

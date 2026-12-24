@@ -567,7 +567,7 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
     static const std::vector<std::string> allInstanceStrategies =
     {
         "aq20", "aq40", "blacktemple", "bwl", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon",
-        "maraudon", "moltencore", "naxx", "onyxia", "rs", "ssc", "tbc-ac", "tbc-mech", "tbc-mgt", "tbc-ramp",
+        "maraudon", "moltencore", "naxx", "onyxia", "rs", "ssc", "sunwell", "tbc-ac", "tbc-mech", "tbc-mgt", "tbc-ramp",
         "tbc-seth", "tbc-ub", "tempestkeep", "ulduar", "voa", "wotlk-an", "wotlk-cos", "wotlk-dtk",
         "wotlk-eoe", "wotlk-fos", "wotlk-gd", "wotlk-hol", "wotlk-hos", "wotlk-nex", "wotlk-occ",
         "wotlk-ok", "wotlk-os", "wotlk-pos", "wotlk-toc", "wotlk-uk", "wotlk-up", "wotlk-vh",
@@ -615,6 +615,7 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         case 575: strategyName = "wotlk-up"; break;      // Utgarde Pinnacle
         case 576: strategyName = "wotlk-nex"; break;     // The Nexus
         case 578: strategyName = "wotlk-occ"; break;     // The Oculus
+        case 580: strategyName = "sunwell"; break;       // Sunwell Plateau
         case 585: strategyName = "tbc-mgt"; break;       // Magisters' Terrace
         case 595: strategyName = "wotlk-cos"; break;     // The Culling of Stratholme
         case 599: strategyName = "wotlk-hos"; break;     // Halls of Stone
