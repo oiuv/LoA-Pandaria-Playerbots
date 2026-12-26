@@ -67,8 +67,17 @@ class boss_blackheart_the_inciter : public CreatureScript
             void Reset() override
             {
                 _Reset();
+                EndInciteChaos();
+            }
+
+            void EndInciteChaos()
+            {
+                if (!chaosTimer)
+                    return;
+
                 chaosTimer = 0;
                 me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                me->setRegeneratingHealth(me->GetCreatureTemplate()->RegenHealth);
             }
 
             void SpellHitTarget(Unit* target, SpellInfo const* spell) override
@@ -78,6 +87,8 @@ class boss_blackheart_the_inciter : public CreatureScript
                 {
                     chaosTimer = 15 * IN_MILLISECONDS;
                     me->SetUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                    // Losing the last uncharmed target also enables out-of-combat regeneration.
+                    me->setRegeneratingHealth(false);
                 }
             }
 
@@ -115,8 +126,7 @@ class boss_blackheart_the_inciter : public CreatureScript
                         return;
                     }
 
-                    chaosTimer = 0;
-                    me->RemoveUnitFlag(UNIT_FLAG_IMMUNE_TO_PC);
+                    EndInciteChaos();
                 }
 
                 if (!UpdateVictim())
