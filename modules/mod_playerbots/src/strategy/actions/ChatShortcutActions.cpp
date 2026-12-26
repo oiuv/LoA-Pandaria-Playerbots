@@ -159,6 +159,15 @@ bool FleeChatShortcutAction::Execute(Event /*event*/)
         return false;
 
     botAI->Reset();
+    // Passive suppresses new actions. Existing melee, auto shot and the pet run independently.
+    if (sPlayerbotAIConfig->fleeStopAttack)
+    {
+        bot->AttackStop();
+        bot->InterruptSpell(CURRENT_AUTOREPEAT_SPELL);
+        if (bot->GetPet())
+            PlayerbotPetFollow(bot);
+    }
+
     botAI->ChangeStrategy("+follow,-stay,+passive", BOT_STATE_NON_COMBAT);
     botAI->ChangeStrategy("+follow,-stay,+passive", BOT_STATE_COMBAT);
 
