@@ -225,7 +225,7 @@ public:
                                     {
                                         creatureList->Respawn();
                                     }
-                                    creatureList->AI()->SetData(1, 1);
+                                    creatureList->AI()->SetData(1, 2);
                                 }
                             me->AddAura(SPELL_ENCAGED_EMBERSEER, me);
                             instance->SetBossState(DATA_PYROGAURD_EMBERSEER, NOT_STARTED);
@@ -241,7 +241,7 @@ public:
                                 if (Creature* creatureList = *itr)
                                     creatureList->AI()->SetData(1, 1);
                             }
-                            events.ScheduleEvent(EVENT_PRE_FIGHT_2, 32000);
+                            events.ScheduleEvent(EVENT_PRE_FIGHT_2, 2000);
                             break;
                         }
                         case EVENT_PRE_FIGHT_2:
