@@ -656,6 +656,15 @@ bool CheckMountStateAction::Execute(Event /*event*/)
 
         if (ShouldDismountForMaster(master) && bot->IsMounted())
         {
+            // Only the requested yak carries the vendors for the player. Ordinary travel still follows the master.
+            constexpr uint32 GrandExpeditionYak = 122708;
+            if (sPlayerbotAIConfig->keepRequestedYak && !bot->IsInCombat() && bot->HasAura(GrandExpeditionYak))
+            {
+                LastSpellCast const& last = AI_VALUE(LastSpellCast&, "last spell cast");
+                if (last.fromCommand && last.id == GrandExpeditionYak)
+                    return false;
+            }
+
             if (ShouldLogMountDiagnostics(bot))
             TC_LOG_DEBUG("playerbots", "[MOUNT] %s dismount (master no longer mounted)", bot->GetName().c_str());
             DismountBot(bot);
@@ -809,19 +818,7 @@ bool CheckMountStateAction::ShouldFollowMasterMountState(Player* master, bool no
 
 bool CheckMountStateAction::ShouldDismountForMaster(Player* master) const
 {
-    if (master->IsMounted() || IsTravelOrFlightForm(masterInShapeshiftForm) || !bot->IsMounted())
-        return false;
-
-    // Only the requested yak carries the vendors for the player. Ordinary travel still follows the master.
-    constexpr uint32 GrandExpeditionYak = 122708;
-    if (sPlayerbotAIConfig->keepRequestedYak && !bot->IsInCombat() && bot->HasAura(GrandExpeditionYak))
-    {
-        LastSpellCast const& last = AI_VALUE(LastSpellCast&, "last spell cast");
-        if (last.fromCommand && last.id == GrandExpeditionYak)
-            return false;
-    }
-
-    return true;
+    return !master->IsMounted() && !IsTravelOrFlightForm(masterInShapeshiftForm) && bot->IsMounted();
 }
 
 bool CheckMountStateAction::MasterWantsFlying(Player* master) const
