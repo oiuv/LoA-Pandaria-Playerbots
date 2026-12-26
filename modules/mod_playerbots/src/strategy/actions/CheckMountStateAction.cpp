@@ -18,6 +18,7 @@
 #include "BotScenario.h"
 #include "DBCEnums.h"
 #include "MotionMaster.h"
+#include "LastSpellCastValue.h"
 #include "DBCStores.h"
 #include "DBCStructure.h"
 #include "IVMapManager.h"  // VMAP_INVALID_HEIGHT_VALUE (AC :152 parachute cleanup)
@@ -808,7 +809,19 @@ bool CheckMountStateAction::ShouldFollowMasterMountState(Player* master, bool no
 
 bool CheckMountStateAction::ShouldDismountForMaster(Player* master) const
 {
-    return !master->IsMounted() && !IsTravelOrFlightForm(masterInShapeshiftForm) && bot->IsMounted();
+    if (master->IsMounted() || IsTravelOrFlightForm(masterInShapeshiftForm) || !bot->IsMounted())
+        return false;
+
+    // Only the requested yak carries the vendors for the player. Ordinary travel still follows the master.
+    constexpr uint32 GrandExpeditionYak = 122708;
+    if (sPlayerbotAIConfig->keepRequestedYak && !bot->IsInCombat() && bot->HasAura(GrandExpeditionYak))
+    {
+        LastSpellCast const& last = AI_VALUE(LastSpellCast&, "last spell cast");
+        if (last.fromCommand && last.id == GrandExpeditionYak)
+            return false;
+    }
+
+    return true;
 }
 
 bool CheckMountStateAction::MasterWantsFlying(Player* master) const
