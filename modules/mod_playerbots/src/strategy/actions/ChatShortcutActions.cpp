@@ -21,8 +21,10 @@
 
 #include "ChatShortcutActions.h"
 
+#include "DatabaseEnv.h"
 #include "Event.h"
 #include "Formations.h"
+#include "World.h"
 #include "Pet.h"
 #include "PetAI.h"
 #include "PetsAction.h"
