@@ -23,6 +23,8 @@
 
 #include "Event.h"
 #include "Formations.h"
+#include "Pet.h"
+#include "PetAI.h"
 #include "PetsAction.h"
 #include "Playerbots.h"
 #include "PlayerbotSpec.h"
@@ -159,17 +161,21 @@ bool FleeChatShortcutAction::Execute(Event /*event*/)
         return false;
 
     botAI->Reset();
-    // Passive suppresses new actions. Existing melee, auto shot and the pet run independently.
+    botAI->ChangeStrategy("+follow,-stay,+passive", BOT_STATE_NON_COMBAT);
+    botAI->ChangeStrategy("+follow,-stay,+passive", BOT_STATE_COMBAT);
+
+    // Existing swings, auto shot and defensive pet retaliation run outside the strategy engine.
     if (sPlayerbotAIConfig->fleeStopAttack)
     {
         bot->AttackStop();
         bot->InterruptSpell(CURRENT_AUTOREPEAT_SPELL);
-        if (bot->GetPet())
+        if (Pet* pet = bot->GetPet())
+        {
             PlayerbotPetFollow(bot);
+            if (PetAI* ai = dynamic_cast<PetAI*>(pet->AI()))
+                ai->SetHoldFire(true);
+        }
     }
-
-    botAI->ChangeStrategy("+follow,-stay,+passive", BOT_STATE_NON_COMBAT);
-    botAI->ChangeStrategy("+follow,-stay,+passive", BOT_STATE_COMBAT);
 
     ResetReturnPosition();
     ResetStayPosition();
