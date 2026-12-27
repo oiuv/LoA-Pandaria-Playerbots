@@ -484,7 +484,7 @@ public:
         if (bot->GetMapId() != 565 || !bot->IsInCombat())
             return 1.0f;
         bool const moves = dynamic_cast<MovementAction*>(action);
-        bool const closes = dynamic_cast<CastReachTargetSpellAction*>(action);
+        bool const closes = ClosesOnTarget(bot, action);
         if (!moves && !closes)
             return 1.0f;
 
