@@ -12,6 +12,7 @@
 #include "AttackActions.h"
 #include "EncounterHelpers.h"
 #include "GameObject.h"
+#include "GenericActions.h"
 #include "Group.h"
 #include "LastMovementValue.h"
 #include "MotionMaster.h"
@@ -93,6 +94,53 @@ bool Inferno(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
         bot->CastStop();
     return BackOff(bot, movement, baron, 20.0f);
 }
+
+bool HighMagmaSplash(Player* bot)
+{
+    Aura const* splash = bot->GetAura(13880);
+    return splash && splash->GetStackAmount() >= 20 && !PlayerBotSpec::IsTank(bot);
+}
+
+Unit* GolemaggBeforeBurn(PlayerbotAI* ai)
+{
+    Unit* boss = EncounterHelpers::GetFirstAliveUnitByEntry(ai, 11988);
+    return boss && boss->IsInCombat() && boss->GetHealthPct() > 10.0f ? boss : nullptr;
+}
+
+bool GolemaggBackOff(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    if (!HighMagmaSplash(bot))
+        return false;
+
+    Unit* boss = GolemaggBeforeBurn(ai);
+    if (!boss || bot->GetDistance2d(boss) >= 12.0f)
+        return false;
+
+    if (movement)
+        bot->CastStop();
+    return BackOff(bot, movement, boss, 12.0f);
+}
+
+class MagmaSplashMultiplier : public Multiplier
+{
+public:
+    MagmaSplashMultiplier(PlayerbotAI* ai) : Multiplier(ai, "mc magma splash") {}
+
+    float GetValue(Action* action) override
+    {
+        if (bot->GetMapId() != 409 || !bot->IsInCombat())
+            return 1.0f;
+
+        // AC blocks the out-of-mana melee fallback even before ranged bots
+        // acquire stacks. This core can also queue reach/behind independently.
+        bool const meleeFallback = dynamic_cast<MeleeAction*>(action) && PlayerBotSpec::IsRanged(bot);
+        bool const engage = dynamic_cast<AttackAction*>(action) || dynamic_cast<CastReachTargetSpellAction*>(action) ||
+            dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<SetBehindTargetAction*>(action);
+        if ((meleeFallback || (engage && HighMagmaSplash(bot))) && GolemaggBeforeBurn(botAI))
+            return 0.0f;
+        return 1.0f;
+    }
+};
 
 bool ArcaneExplosion(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
 {
@@ -682,6 +730,7 @@ RaidRule const LegacyRules[] =
     { "mc move from group", 409, ACTION_EMERGENCY + 5, LivingBomb },
     { "mc move from baron geddon", 409, ACTION_EMERGENCY + 4, Inferno },
     { "mc shazzrah move away", 409, ACTION_RAID, ArcaneExplosion },
+    { "mc golemagg back off", 409, ACTION_RAID + 1, GolemaggBackOff },
     { "aq20 use crystal", 509, ACTION_RAID, UseCrystal },
     { "emalon lightning nova", 624, ACTION_EMERGENCY + 1, LightningNova },
     { "emalon mark priority", 624, ACTION_RAID, MarkEmalon },
@@ -722,6 +771,8 @@ public:
 
     void InitMultipliers(std::vector<Multiplier*>& multipliers) override
     {
+        if (mapId == 409)
+            multipliers.push_back(new MagmaSplashMultiplier(botAI));
         if (mapId == 532)
             multipliers.push_back(new WreathMultiplier(botAI));
     }
