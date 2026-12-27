@@ -1924,8 +1924,12 @@ struct npc_yalia_sagewhisper : public ScriptedAI
 
     void UpdateAI(uint32 diff) override
     {
+        // The quest giver still needs her normal combat and evade handling.
         if (me->GetEntry() != NPC_RITUAL_YALIA)
+        {
+            ScriptedAI::UpdateAI(diff);
             return;
+        }
 
         events.Update(diff);
         while (uint32 eventId = events.ExecuteEvent())
