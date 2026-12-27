@@ -27,6 +27,7 @@
 #include "Trigger.h"
 #include "SpellAuras.h"
 #include "ThreatManager.h"
+#include "Value.h"
 
 namespace LegacyRaids
 {
@@ -35,6 +36,7 @@ class RaidMovement : public MovementAction
 {
 public:
     using MovementAction::MovementAction;
+    using MovementAction::FleePosition;
     using MovementAction::Move;
     using MovementAction::MoveAway;
     using MovementAction::MoveFromGroup;
@@ -405,11 +407,96 @@ bool AvoidKrosh(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
         BackOff(bot, movement, krosh, 17.0f);
 }
 
+// Both the trigger and movement multiplier consult the same short-lived
+// snapshot. Never visit the grid for other pulls in Gruul's Lair.
+class CaveInPositions : public CalculatedValue<std::vector<Position>>
+{
+public:
+    CaveInPositions(PlayerbotAI* ai) : CalculatedValue(ai, "gruul cave in positions", 100) {}
+
+    std::vector<Position> Calculate() override
+    {
+        return EncounterHelpers::GetDynamicObjectPositions(bot, 17.0f, 36240);
+    }
+};
+
+class GruulValueContext : public NamedObjectContext<UntypedValue>
+{
+public:
+    GruulValueContext()
+    {
+        creators["gruul cave in positions"] = [](PlayerbotAI* ai) -> UntypedValue* { return new CaveInPositions(ai); };
+    }
+};
+
+bool GroundSlam(Player* bot)
+{
+    return bot->HasAura(33525) || bot->HasAura(39187);
+}
+
+bool NearCaveIn(Player* bot, PlayerbotAI* ai, float radius, RaidMovement* movement = nullptr)
+{
+    Unit* gruul = EncounterHelpers::GetFirstAliveUnitByEntry(ai, 19044);
+    if (!gruul || !gruul->IsInCombat() || gruul->GetVictim() == bot)
+        return false;
+
+    auto const& pools = ai->GetAiObjectContext()->GetValue<std::vector<Position>>("gruul cave in positions")->RefGet();
+    Position const* nearest = nullptr;
+    float range = radius;
+    for (Position const& pool : pools)
+        if (float const distance = bot->GetExactDist2d(&pool); distance < range)
+        {
+            range = distance;
+            nearest = &pool;
+        }
+    return nearest && (!movement || movement->FleePosition(*nearest, radius, 0));
+}
+
+bool GruulCaveIn(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    return !bot->HasAura(33652) && bot->GetSpeed(MOVE_RUN) > 0.0f &&
+        NearCaveIn(bot, ai, 10.0f, movement);
+}
+
+class CaveInMultiplier : public Multiplier
+{
+public:
+    CaveInMultiplier(PlayerbotAI* ai) : Multiplier(ai, "gruul cave in") {}
+
+    float GetValue(Action* action) override
+    {
+        if (bot->GetMapId() != 565 || !bot->IsInCombat())
+            return 1.0f;
+        bool const moves = dynamic_cast<MovementAction*>(action);
+        bool const closes = dynamic_cast<CastReachTargetSpellAction*>(action);
+        if (!moves && !closes)
+            return 1.0f;
+
+        // Do not start a spline at zero speed. During Ground Slam let the
+        // two encounter reactions run without ordinary positioning undoing them.
+        if (moves && (bot->GetSpeed(MOVE_RUN) <= 0.0f || bot->HasAura(33652)))
+        {
+            Unit* gruul = EncounterHelpers::GetFirstAliveUnitByEntry(botAI, 19044);
+            if (gruul && gruul->IsInCombat())
+                return 0.0f;
+        }
+        if (dynamic_cast<RaidMovement*>(action))
+            return 1.0f;
+        if (GroundSlam(bot))
+            return 0.0f;
+        if (dynamic_cast<AttackAction*>(action) ||
+            ((closes || dynamic_cast<ReachTargetAction*>(action)) && PlayerBotSpec::IsTank(bot)))
+            return 1.0f;
+
+        return NearCaveIn(bot, botAI, 15.0f) ? 0.0f : 1.0f;
+    }
+};
+
 bool GruulShatter(Player* bot, PlayerbotAI*, RaidMovement* movement)
 {
     if (bot->HasAura(33652))
         return false;
-    return Scatter(bot, movement, 28.0f, 33525);
+    return Scatter(bot, movement, 28.0f, bot->HasAura(33525) ? 33525 : 39187);
 }
 
 bool LeotherasSpin(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
@@ -791,6 +878,7 @@ RaidRule const LegacyRules[] =
     { "maulgar avoid whirlwind", 565, ACTION_EMERGENCY + 1, MaulgarSpin },
     { "stand back from krosh", 565, ACTION_RAID, AvoidKrosh },
     { "gruul shatter spread", 565, ACTION_EMERGENCY + 2, GruulShatter },
+    { "gruul get out of cave in", 565, ACTION_EMERGENCY + 7, GruulCaveIn },
     { "leotheras avoid whirlwind", 548, ACTION_EMERGENCY + 1, LeotherasSpin },
     { "vashj static charge", 548, ACTION_EMERGENCY + 1, StaticCharge },
     { "solarian wrath", 550, ACTION_EMERGENCY + 2, SolarianWrath },
@@ -822,6 +910,8 @@ public:
             multipliers.push_back(new MagmaSplashMultiplier(botAI));
         if (mapId == 532)
             multipliers.push_back(new WreathMultiplier(botAI));
+        if (mapId == 565)
+            multipliers.push_back(new CaveInMultiplier(botAI));
     }
 
     void InitTriggers(std::vector<TriggerNode*>& triggers) override

@@ -45,6 +45,7 @@ void RaidContexts::AddTriggerContexts(NamedObjectContextList<Trigger>& triggerCo
 
 void RaidContexts::AddValueContexts(NamedObjectContextList<UntypedValue>& valueContexts)
 {
+    valueContexts.Add(new LegacyRaids::GruulValueContext());
     valueContexts.Add(new MopMsvValueContext());
     valueContexts.Add(new MopHofValueContext());
     valueContexts.Add(new MopToesValueContext());
