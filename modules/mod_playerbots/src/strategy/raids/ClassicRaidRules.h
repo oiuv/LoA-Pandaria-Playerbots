@@ -533,6 +533,26 @@ bool SolarianWrath(Player* bot, PlayerbotAI*, RaidMovement* movement)
     return Scatter(bot, movement, 15.0f, 42783);
 }
 
+bool AnetheronInferno(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    Unit* boss = EncounterHelpers::GetFirstAliveUnitByEntry(ai, 17808);
+    if (!boss || !boss->IsInCombat() || boss->GetVictim() == bot)
+        return false;
+
+    // Inferno follows the player. Re-read the current cast and the player's
+    // position at execution, including after a target swap or an interrupt.
+    Spell* cast = boss->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    if (!cast || cast->m_spellInfo->Id != 31299)
+        return false;
+
+    Player* target = ai->GetPlayer(cast->m_targets.GetUnitTargetGUID());
+    if (!target || target == bot || !target->IsAlive() || !target->IsInMap(bot) ||
+        bot->GetExactDist2d(target) >= 12.0f)
+        return false;
+
+    return !movement || movement->FleePosition(target->GetPosition(), 12.0f, 0);
+}
+
 bool KazrogalMark(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
 {
     if (!bot->HasAura(31447) || bot->GetPowerType() != POWER_MANA || bot->GetPower(POWER_MANA) > 3200)
@@ -883,6 +903,7 @@ RaidRule const LegacyRules[] =
     { "vashj static charge", 548, ACTION_EMERGENCY + 1, StaticCharge },
     { "solarian wrath", 550, ACTION_EMERGENCY + 2, SolarianWrath },
     { "kazrogal low mana", 534, ACTION_EMERGENCY + 1, KazrogalMark },
+    { "anetheron move away from inferno target", 534, ACTION_EMERGENCY + 6, AnetheronInferno },
     { "brundir overload", 603, ACTION_EMERGENCY + 1, BrundirOverload },
     { "vezax mark of the faceless", 603, ACTION_EMERGENCY + 1, VezaxMark },
     { "aran flame wreath stop", 532, ACTION_EMERGENCY + 4, AranWreath },
