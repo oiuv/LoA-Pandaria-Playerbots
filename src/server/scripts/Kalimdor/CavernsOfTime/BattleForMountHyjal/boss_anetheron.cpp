@@ -216,9 +216,9 @@ public:
         }
 
         void MoveInLineOfSight(Unit* who) override
-
         {
-            if (me->IsWithinDist(who, 50) && !me->IsInCombat() && me->IsValidAttackTarget(who))
+            // Final visibility updates can run after the infernal has left the world and stopped combat.
+            if (me->IsWithinDistInMap(who, 50.0f) && !me->IsInCombat() && me->IsValidAttackTarget(who))
                 AttackStart(who);
         }
 
