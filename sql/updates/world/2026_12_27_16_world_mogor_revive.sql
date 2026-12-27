@@ -16,13 +16,15 @@ DELETE FROM `smart_scripts` WHERE `entryorguid` = 18069 AND `source_type` = 0 AN
 INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `event_type`, `action_type`, `action_param1`, `target_type`, `comment`)
 VALUES (18069, 0, 20, 11, 116, 5, 1, 'Mogor - On spawn - Set corpse delay to 5 seconds');
 
+-- Action 41 always despawns the actor in this core. Totemic Recall (36936)
+-- removes Mogor's own Ice Totem (18975 / 12141) instead.
 -- Stop combat is 203 in this core. Spell 31261 sets both feign flags here
 -- but its aura script only handles application, so clear both on recovery.
 DELETE FROM `smart_scripts` WHERE `entryorguid` = 1806901 AND `source_type` = 9;
 INSERT INTO `smart_scripts`
 (`entryorguid`, `source_type`, `id`, `event_param1`, `event_param2`, `action_type`, `action_param1`, `action_param2`, `target_type`, `target_param1`, `target_param2`, `comment`) VALUES
 (1806901, 9, 0, 0, 0, 64, 1, 0, 2, 0, 0, 'Mogor - Remember the victim'),
-(1806901, 9, 1, 0, 0, 41, 0, 0, 11, 12141, 50, 'Mogor - Despawn Ice Totems'),
+(1806901, 9, 1, 0, 0, 11, 36936, 2, 1, 0, 0, 'Mogor - Recall Ice Totem'),
 (1806901, 9, 2, 0, 0, 203, 0, 0, 1, 0, 0, 'Mogor - Stop combat'),
 (1806901, 9, 3, 0, 0, 11, 31261, 2, 1, 0, 0, 'Mogor - Cast Permanent Feign Death (Root)'),
 (1806901, 9, 4, 6000, 6000, 11, 32343, 2, 1, 0, 0, 'Mogor - Cast Revive Self'),
