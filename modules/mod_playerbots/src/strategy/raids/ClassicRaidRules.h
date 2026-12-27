@@ -736,6 +736,24 @@ bool RescueImpaledPlayer(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
 
     if (!spear)
         return false;
+
+    // 71462 takes a second to cast. The spear remains seated during the
+    // cast, so two successful clicks can each produce an item for one rescue.
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* rescuer = ref->GetSource();
+        if (!rescuer || !rescuer->IsInMap(bot))
+            continue;
+
+        Spell* cast = rescuer->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (cast && cast->m_spellInfo->Id == 71462 && cast->m_targets.GetUnitTargetGUID() == spear->GetGUID())
+            return false;
+    }
+
+    // Match the normal spell's create-item check, including the carry limit.
+    ItemPosCountVec dest;
+    if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, 50307, 1) != EQUIP_ERR_OK)
+        return false;
     if (!movement)
         return true;
 
