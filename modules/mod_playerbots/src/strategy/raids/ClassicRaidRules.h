@@ -266,6 +266,34 @@ bool SarturaWhirlwind(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
     return false;
 }
 
+// AC BwlBlackDrakeAvoidBreathAction. The drake may not be the bot's
+// selected target. Move to the closer side of its actual facing and keep
+// ranged players at range. There is no rear exclusion for these breaths.
+bool BlackDrakeBreath(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    for (ObjectGuid const& guid : ai->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->RefGet())
+    {
+        Unit* drake = ai->GetUnit(guid);
+        if (!drake || (drake->GetEntry() != 11983 && drake->GetEntry() != 14601 && drake->GetEntry() != 11981))
+            continue;
+
+        if (!drake->IsAlive() || !drake->IsInCombat() || !drake->GetVictim() || drake->GetVictim() == bot ||
+            drake->GetDistance2d(bot) > 45.0f || !drake->HasInArc(float(M_PI_2), bot))
+            continue;
+
+        if (!movement)
+            return true;
+
+        float const facing = drake->GetOrientation();
+        float const side = facing + (std::sin(drake->GetAngle(bot) - facing) >= 0.0f ? float(M_PI_2) : -float(M_PI_2));
+        float const radius = std::max(bot->GetMeleeRange(drake) * 0.5f, bot->GetExactDist2d(drake));
+        return movement->MoveTo(469, drake->GetPositionX() + radius * std::cos(side),
+            drake->GetPositionY() + radius * std::sin(side), bot->GetPositionZ(), false, false, false, true,
+            MovementPriority::MOVEMENT_COMBAT);
+    }
+    return false;
+}
+
 bool BurningAdrenaline(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
 {
     // boss_vaelastrasz.cpp applies 23620 in this core, including to the tank.
@@ -634,6 +662,7 @@ RaidRule const LegacyRules[] =
     { "bwl death talon wyrmguard ranged", 469, ACTION_RAID, RangedClearance<12460, 16> },
     { "sartura avoid whirlwind", 531, ACTION_EMERGENCY + 1, SarturaWhirlwind },
     { "bwl burning adrenaline", 469, ACTION_EMERGENCY + 3, BurningAdrenaline },
+    { "bwl black drake avoid breath", 469, ACTION_MOVE + 4, BlackDrakeBreath },
     { "maulgar avoid whirlwind", 565, ACTION_EMERGENCY + 1, MaulgarSpin },
     { "stand back from krosh", 565, ACTION_RAID, AvoidKrosh },
     { "gruul shatter spread", 565, ACTION_EMERGENCY + 2, GruulShatter },
