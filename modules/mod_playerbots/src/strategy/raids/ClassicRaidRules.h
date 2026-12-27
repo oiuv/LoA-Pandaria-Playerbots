@@ -121,12 +121,22 @@ bool GolemaggBackOff(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
         return false;
 
     Unit* boss = GolemaggBeforeBurn(ai);
-    if (!boss || bot->GetDistance2d(boss) >= 12.0f)
+    // A non-tank can have aggro while the tanks pick up the adds.
+    // Repeated retreats would drag the boss along until the aura expires.
+    if (!boss || boss->GetVictim() == bot || bot->GetDistance2d(boss) >= 12.0f)
         return false;
 
     if (movement)
         bot->CastStop();
     return BackOff(bot, movement, boss, 12.0f);
+}
+
+// In MoP these two target-directed gap closers are plain CastSpellActions.
+bool ClosesOnTarget(Player* bot, Action* action)
+{
+    return dynamic_cast<CastReachTargetSpellAction*>(action) ||
+        (bot->GetClass() == CLASS_WARRIOR && action->getName() == "heroic leap") ||
+        (bot->GetClass() == CLASS_ROGUE && action->getName() == "shadowstep");
 }
 
 class MagmaSplashMultiplier : public Multiplier
@@ -142,7 +152,7 @@ public:
         // AC blocks the out-of-mana melee fallback even before ranged bots
         // acquire stacks. This core can also queue reach/behind independently.
         bool const meleeFallback = dynamic_cast<MeleeAction*>(action) && PlayerBotSpec::IsRanged(bot);
-        bool const engage = dynamic_cast<AttackAction*>(action) || dynamic_cast<CastReachTargetSpellAction*>(action) ||
+        bool const engage = dynamic_cast<AttackAction*>(action) || ClosesOnTarget(bot, action) ||
             dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<SetBehindTargetAction*>(action);
         if ((meleeFallback || (engage && HighMagmaSplash(bot))) && GolemaggBeforeBurn(botAI))
             return 0.0f;
