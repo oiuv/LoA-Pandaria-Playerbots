@@ -641,7 +641,9 @@ bool AranExplosion(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
     if (!aran)
         return false;
 
-    constexpr float clearance = 22.0f;
+    // 29973 has a 21 yd radius. MoP's IsWithinDist3d adds the target's
+    // combat reach, so keep AC's extra yard outside that hit boundary.
+    float const clearance = 22.0f + bot->GetObjectSize();
     float const distance = bot->GetExactDist(aran);
     if (distance >= clearance)
         return false;
