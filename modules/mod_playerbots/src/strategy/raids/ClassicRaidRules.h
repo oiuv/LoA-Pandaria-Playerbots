@@ -25,6 +25,7 @@
 #include "Strategy.h"
 #include "Trigger.h"
 #include "SpellAuras.h"
+#include "ThreatManager.h"
 
 namespace LegacyRaids
 {
@@ -244,6 +245,34 @@ bool RangedClearance(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
         }
     }
     return closest && BackOff(bot, movement, closest, float(Distance));
+}
+
+// Only split a pair when this tank actually holds one of them. Use the
+// same threat references as AC, not every idle guard in the room.
+bool SplitWyrmguards(Player* bot, PlayerbotAI*, RaidMovement* movement)
+{
+    if (!PlayerBotSpec::IsTank(bot))
+        return false;
+
+    bool tanking = false;
+    Unit* other = nullptr;
+    for (auto const& [guid, ref] : bot->GetThreatManager().GetThreatenedByMeList())
+    {
+        Unit* guard = ref->GetOwner();
+        if (!guard || guard->GetEntry() != 12460 || !guard->IsAlive())
+            continue;
+
+        Unit* victim = guard->GetVictim();
+        if (victim == bot)
+            tanking = true;
+        else if (victim && victim->IsPlayer() && PlayerBotSpec::IsTank(victim->ToPlayer()) &&
+            bot->GetDistance2d(guard) < 16.0f)
+            other = guard;
+
+        if (tanking && other)
+            return BackOff(bot, movement, other, 16.0f);
+    }
+    return false;
 }
 
 bool SarturaWhirlwind(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
@@ -660,6 +689,7 @@ RaidRule const LegacyRules[] =
     { "onyxia move to side", 249, ACTION_RAID, OnyxiaFlank },
     { "bwl broodlord ranged move away", 469, ACTION_RAID, RangedClearance<12017, 18> },
     { "bwl death talon wyrmguard ranged", 469, ACTION_RAID, RangedClearance<12460, 16> },
+    { "bwl death talon wyrmguard tank move away", 469, ACTION_RAID, SplitWyrmguards },
     { "sartura avoid whirlwind", 531, ACTION_EMERGENCY + 1, SarturaWhirlwind },
     { "bwl burning adrenaline", 469, ACTION_EMERGENCY + 3, BurningAdrenaline },
     { "bwl black drake avoid breath", 469, ACTION_MOVE + 4, BlackDrakeBreath },
