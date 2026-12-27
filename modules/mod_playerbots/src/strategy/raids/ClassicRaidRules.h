@@ -28,6 +28,7 @@
 #include "SpellAuras.h"
 #include "ThreatManager.h"
 #include "Value.h"
+#include "Vehicle.h"
 
 namespace LegacyRaids
 {
@@ -42,7 +43,12 @@ public:
     using MovementAction::MoveFromGroup;
     using MovementAction::MoveTo;
 
-    void StopAtWreath() { AI_VALUE(LastMovement&, "last movement").Set(nullptr); }
+    void StopRaidMovement()
+    {
+        AI_VALUE(LastMovement&, "last movement").Set(nullptr);
+        bot->GetMotionMaster()->Clear();
+        bot->StopMoving();
+    }
 };
 
 // Keep the module's ordinary target validation, pet handling and selection.
@@ -604,11 +610,7 @@ bool AranWreath(Player* bot, PlayerbotAI*, RaidMovement* movement)
         return false;
 
     if (movement)
-    {
-        movement->StopAtWreath();
-        bot->GetMotionMaster()->Clear();
-        bot->StopMoving();
-    }
+        movement->StopRaidMovement();
     return true;
 }
 
@@ -700,6 +702,51 @@ bool SentinelWhirlwind(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
             return !movement || movement->MoveAway(unit, 8.0f);
     }
     return false;
+}
+
+bool RescueImpaledPlayer(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    Group* group = bot->GetGroup();
+    if (!group || bot->HasAura(71443))
+        return false;
+
+    // Svalna seats 38248 on the impaled player (ride base point 1 = seat
+    // zero). Look through the raid, not every creature in ICC. A spear can
+    // linger after someone else has already freed the player.
+    Unit* spear = nullptr;
+    float range = 100.0f;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->GetVehicleKit() || !member->IsAlive() ||
+            !member->IsInMap(bot) || !member->HasAura(71443))
+            continue;
+
+        Unit* passenger = member->GetVehicleKit()->GetPassenger(0);
+        if (!passenger || passenger->GetEntry() != 38248 || !passenger->IsAlive() ||
+            passenger->GetVehicleBase() != member || !passenger->InSamePhase(bot))
+            continue;
+
+        if (float const distance = bot->GetExactDist(passenger); distance <= range)
+        {
+            range = distance;
+            spear = passenger;
+        }
+    }
+
+    if (!spear)
+        return false;
+    if (!movement)
+        return true;
+
+    if (!spear->IsWithinDistInMap(bot, INTERACTION_DISTANCE))
+        return movement->MoveTo(spear, INTERACTION_DISTANCE * 0.5f, MovementPriority::MOVEMENT_COMBAT);
+
+    if (bot->IsMounted())
+        bot->RemoveAurasByType(SPELL_AURA_MOUNTED);
+    ai->RemoveShapeshift();
+    movement->StopRaidMovement();
+    return spear->HandleSpellClick(bot);
 }
 
 bool BlisteringCold(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
@@ -911,6 +958,7 @@ RaidRule const LegacyRules[] =
     { "magtheridon debris", 544, ACTION_EMERGENCY + 1, MagtheridonDebris },
     { "razorscale sentinel whirlwind", 603, ACTION_RAID + 3, SentinelWhirlwind },
     { "sindragosa blistering cold", 631, ACTION_EMERGENCY + 2, BlisteringCold },
+    { "icc valkyre spear", 631, ACTION_EMERGENCY + 5, RescueImpaledPlayer },
     { "saviana avoid front", 724, ACTION_RAID, SavianaFlank },
     { "bloodboil fel rage frontal", 564, ACTION_RAID + 2, BloodboilFront },
     { "felmyst gas nova mass dispel", 580, ACTION_RAID + 3, FelmystGasNova },
