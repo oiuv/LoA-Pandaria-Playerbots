@@ -673,7 +673,7 @@ public:
         if (bot->GetMapId() != 532 || dynamic_cast<RaidMovement*>(action))
             return 1.0f;
 
-        bool const moves = dynamic_cast<MovementAction*>(action) || dynamic_cast<CastReachTargetSpellAction*>(action);
+        bool const moves = dynamic_cast<MovementAction*>(action) || ClosesOnTarget(bot, action);
         if (moves && bot->HasAura(FlameWreath))
             return 0.0f;
 
