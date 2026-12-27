@@ -505,6 +505,45 @@ bool AranWreath(Player* bot, PlayerbotAI*, RaidMovement* movement)
     return true;
 }
 
+Unit* AranCastingExplosion(PlayerbotAI* ai)
+{
+    Unit* aran = EncounterHelpers::GetFirstAliveUnitByEntry(ai, 16524);
+    Spell* cast = aran && aran->IsInCombat() ? aran->GetCurrentSpell(CURRENT_GENERIC_SPELL) : nullptr;
+    return cast && cast->m_spellInfo->Id == 29973 ? aran : nullptr;
+}
+
+bool AranExplosion(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
+{
+    if (bot->HasAura(FlameWreath) || bot->HasUnitState(UNIT_STATE_NOT_MOVE) ||
+        bot->GetSpeed(MOVE_RUN) <= 0.0f || !ai->CanMove())
+        return false;
+
+    Unit* aran = AranCastingExplosion(ai);
+    if (!aran)
+        return false;
+
+    constexpr float clearance = 22.0f;
+    float const distance = bot->GetExactDist(aran);
+    if (distance >= clearance)
+        return false;
+    if (!movement)
+        return true;
+
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    if (bot->GetExactDist2d(aran) > 1.0f)
+        return movement->MoveAway(aran, clearance - distance);
+
+    // Magnetic Pull can put the whole group at the same point. Split the
+    // exits by GUID as in AC instead of using an undefined radial direction.
+    float const angle = 2.0f * float(M_PI) * (bot->GetGUID().GetCounter() % 16) / 16.0f;
+    float x = aran->GetPositionX() + clearance * std::cos(angle);
+    float y = aran->GetPositionY() + clearance * std::sin(angle);
+    float z = bot->GetPositionZ();
+    bool const exact = bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(),
+        bot->GetPositionY(), bot->GetPositionZ(), x, y, z);
+    return movement->MoveTo(532, x, y, z, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT);
+}
+
 class WreathMultiplier : public Multiplier
 {
 public:
@@ -512,8 +551,15 @@ public:
 
     float GetValue(Action* action) override
     {
-        if (bot->GetMapId() == 532 && bot->HasAura(FlameWreath) && !dynamic_cast<RaidMovement*>(action) &&
-            (dynamic_cast<MovementAction*>(action) || dynamic_cast<CastReachTargetSpellAction*>(action)))
+        if (bot->GetMapId() != 532 || dynamic_cast<RaidMovement*>(action))
+            return 1.0f;
+
+        bool const moves = dynamic_cast<MovementAction*>(action) || dynamic_cast<CastReachTargetSpellAction*>(action);
+        if (moves && bot->HasAura(FlameWreath))
+            return 0.0f;
+
+        if ((moves || (bot->GetClass() == CLASS_ROGUE && action->getName() == "killing spree")) &&
+            !dynamic_cast<AttackAction*>(action) && AranCastingExplosion(botAI))
             return 0.0f;
         return 1.0f;
     }
@@ -752,6 +798,7 @@ RaidRule const LegacyRules[] =
     { "brundir overload", 603, ACTION_EMERGENCY + 1, BrundirOverload },
     { "vezax mark of the faceless", 603, ACTION_EMERGENCY + 1, VezaxMark },
     { "aran flame wreath stop", 532, ACTION_EMERGENCY + 4, AranWreath },
+    { "aran run away from arcane explosion", 532, ACTION_EMERGENCY + 6, AranExplosion },
     { "magtheridon debris", 544, ACTION_EMERGENCY + 1, MagtheridonDebris },
     { "razorscale sentinel whirlwind", 603, ACTION_RAID + 3, SentinelWhirlwind },
     { "sindragosa blistering cold", 631, ACTION_EMERGENCY + 2, BlisteringCold },
