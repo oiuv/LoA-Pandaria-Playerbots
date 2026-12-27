@@ -642,27 +642,36 @@ bool AranExplosion(Player* bot, PlayerbotAI* ai, RaidMovement* movement)
         return false;
 
     // 29973 has a 21 yd radius. MoP's IsWithinDist3d adds the target's
-    // combat reach, so keep AC's extra yard outside that hit boundary.
-    float const clearance = 22.0f + bot->GetObjectSize();
-    float const distance = bot->GetExactDist(aran);
-    if (distance >= clearance)
+    // combat reach, so aim one yard past that boundary as in AC.
+    float const hitRange = 21.0f + bot->GetObjectSize();
+    float const clearance = hitRange + 1.0f;
+    if (bot->GetExactDist(aran) >= clearance)
+        return false;
+
+    float x, y, z;
+    if (bot->GetMotionMaster()->GetDestination(x, y, z) && aran->GetExactDist2d(x, y) > hitRange)
         return false;
     if (!movement)
         return true;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
-    if (bot->GetExactDist2d(aran) > 1.0f)
-        return movement->MoveAway(aran, clearance - distance);
-
-    // Magnetic Pull can put the whole group at the same point. Split the
-    // exits by GUID as in AC instead of using an undefined radial direction.
-    float const angle = 2.0f * float(M_PI) * (bot->GetGUID().GetCounter() % 16) / 16.0f;
-    float x = aran->GetPositionX() + clearance * std::cos(angle);
-    float y = aran->GetPositionY() + clearance * std::sin(angle);
-    float z = bot->GetPositionZ();
-    bool const exact = bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(),
-        bot->GetPositionY(), bot->GetPositionZ(), x, y, z);
-    return movement->MoveTo(532, x, y, z, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT);
+    // Start radially, or split by GUID after Magnetic Pull. A successful
+    // raycast may still clip the destination to a wall inside the blast.
+    // Check adjacent directions before starting the run at reduced speed.
+    constexpr float step = float(M_PI) / 8.0f;
+    float const heading = bot->GetExactDist2d(aran) > 1.0f ? aran->GetAngle(bot)
+        : step * (bot->GetGUID().GetCounter() % 16);
+    for (int i = 0; i < 16; ++i)
+    {
+        float const angle = heading + step * (i % 2 ? (i + 1) / 2 : -i / 2);
+        x = aran->GetPositionX() + clearance * std::cos(angle);
+        y = aran->GetPositionY() + clearance * std::sin(angle);
+        z = bot->GetPositionZ();
+        if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(),
+            bot->GetPositionY(), bot->GetPositionZ(), x, y, z) && aran->GetExactDist2d(x, y) > hitRange)
+            return movement->MoveTo(532, x, y, z, false, false, true, true, MovementPriority::MOVEMENT_COMBAT);
+    }
+    return false;
 }
 
 class WreathMultiplier : public Multiplier
