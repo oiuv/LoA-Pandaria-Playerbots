@@ -2,14 +2,30 @@
 
 让一名玩家带队，在 5.4.8 的五人副本和团队副本里，看到机器人按职责处理首领机制。以 AzerothCore 的 mod-playerbots 为参照，先补能从本服战斗脚本、模板和法术数据确定的缺口。每次只做一个副本的一项机制，验收后再切换。
 
-**当前目标：勇士的试炼（650），骑战掉马后换乘备用坐骑。** 当前处于源码和数据核对阶段。第一步在现有版本录一次有空座和一次没有空座的对照，确认普通移动动作是否打断换乘。以 `0eb4e85c` 为对照版本。
+## 确认可移植的独立行为
 
-## 当前验收 · 勇士的试炼（650 · TOC）
+**2026-12-27 复核结果**　6 个团本有 7 项可独立移植的行为，五人本本轮没有新增项。已核对 AC 的注册、触发、动作与限制，以及 5.4.8 的战斗脚本、世界库、DBC 和可用接口。已分项移植，正在用 5.4.8 无头客户端按机制复测。勾选只代表验收通过。
 
-**状态：待基线实测。** 记录坦克、治疗、近战和远程各一名机器人的等级、职业、坐骑 GUID、可用座位、移动与动作顺序。对照同阵营空座、满座和无坐骑三种情况。若通用策略已能稳定处理，保留回归场景，跳过代码改动。
+| 编号 | 副本 | 可以独立移植的行为 | 结束或不触发的条件 |
+| --- | --- | --- | --- |
+| BWL-01 | 黑翼之巢 469 | 费尔默、埃博诺克、弗莱格尔战中，非当前承伤者避开暗影烈焰正面 | 已在侧后方或变成首领当前目标 |
+| BWL-03 | 黑翼之巢 469 | 两名坦克各拉一只死爪龙人护卫时，避开对方护卫的战争践踏 | 已拉开 16 码、任一护卫不再攻击对应坦克 |
+| MC-01a | 熔火之心 409 | 古雷曼格战中，非坦克高层熔岩喷溅时后撤并暂停重新贴身 | 层数低于 20、光环消失或首领生命值降至 10% 及以下 |
+| KARA-03a | 卡拉赞 532 | 埃兰之影拉人后施放奥爆时散开，阻止普通移动把机器人带回去 | 到 22 码停止后退，读条结束或中断解除限制 |
+| GRU-02 | 格鲁尔的巢穴 565 | 非当前承伤者躲开格鲁尔的落石并避免折返，保留碎裂分散 | 离开附近落石影响范围、地面效果结束或成为当前承伤者 |
+| HYJ-01a | 海加尔山之战 534 | 安纳塞隆施放地狱火时，附近队友避开被点名者 | 距点名者至少 12 码、读条结束或目标无效 |
+| ICC-02 | 冰冠堡垒 631 | 点击女武神席瓦娜的穿刺之矛，解除队友的贯穿 | 真人已救援、矛已消失、队友脱困或自己被贯穿 |
+
+**验收基线**　旧版 `8a9b032d` 上，费尔默朝向队长时猎人仍留在正面，古雷曼格战中武器战在 20 至 22 层仍未退离。席瓦娜中矛者死亡也会移除长矛，必须记录存活和恢复行动。三龙按 BWL-01a 费尔默、BWL-01b 埃博诺克、BWL-01c 弗莱格尔分开验证。
+
+开发范围只取上表。带 `a` 的编号只涵盖原条目中可独立触发和结束的动作。下文其他编号、未勾选项和同场其他机制保留作候选或回归，需补证据才能进入开发。所有动作都要在脱战、死亡、换图和关掉副本策略后停止生效。
+
+## 暂缓移植 · 勇士的试炼（650 · TOC）
+
+AC 的 [骑战权重](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Dungeon/TOC/TOCMultipliers.cpp#L21) 与上马动作共用 [FindMount](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Dungeon/TOC/TOCActions.cpp#L666)，优先本阵营的可用坐骑。本服[触发器](modules/mod_playerbots/src/strategy/dungeons/TOC/TOCTriggers.cpp#L71)要求附近两种坐骑都存在，[执行时](modules/mod_playerbots/src/strategy/dungeons/TOC/TOCActions.cpp#L215)另行选座。只补权重可能压住其他动作却无法上马。先对照单种坐骑、两种坐骑、满座和无坐骑，记录坦克、治疗、近战和远程的等级、职业、坐骑 GUID、可用座位、移动与动作顺序。
 
 - **玩家操作**：一名玩家带四个机器人，通过正常入口进入勇士的试炼，在第一场骑战中让一名机器人失去坐骑。依次测试三种情况：附近有本阵营可点的空坐骑、仅有敌对或满座坐骑、没有坐骑。记录换枪、灭团重置和转入步战的过程。
-- **适用对象**：地图 650 战斗中的机器人骑手。AC 见 [TOCStrategy.cpp](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Dungeon/TOC/TOCStrategy.cpp#L24) 和 [ToCJoustMultiplier](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Dungeon/TOC/TOCMultipliers.cpp#L19)。本服 [TOCStrategy.cpp](modules/mod_playerbots/src/strategy/dungeons/TOC/TOCStrategy.cpp#L26) 已有 5 条触发动作，`InitMultipliers` 为空。5.4.8 测试世界库两类载具 35644、36558 各有 11 个刷新点，座位载具 486，点击法术 67830。
+- **适用对象**：地图 650 战斗中的机器人骑手。AC 见 [TOCStrategy.cpp](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Dungeon/TOC/TOCStrategy.cpp#L24)。本服 [TOCStrategy.cpp](modules/mod_playerbots/src/strategy/dungeons/TOC/TOCStrategy.cpp#L26) 已有 5 条触发动作，`InitMultipliers` 为空。5.4.8 测试世界库两类载具 35644、36558 各有 11 个刷新点，座位载具 486，点击法术 67830。
 - [ ] **TOC-01 落马有空座**：复用现有 `ToCMountAction` 的候选条件，检查本阵营、可点击、可达、座位空闲。拿枪、装卸枪、重新上马和灭团重置可执行，普通追击、跟随和常规施法不抢占换乘。两个机器人约同一时刻选中一匹时，后到者重新选位，不反复点击满座目标。
 - [ ] **TOC-02 骑乘中**：骑战动作能控制方向、冲锋、破盾、防御，常规步行和跟随不改写骑战路径。以服务端车辆座位、技能命中及移动轨迹为准。保留本服车辆冷却处理。
 - [ ] **TOC-03 无空座及结束**：没有合格坐骑时不封死全部动作。退出骑战、转徒步战、死亡重进、离开 650 或换乘其他载具后，正常移动和职业技能恢复。只在战斗中失去载具且需要查找备用坐骑时缓存查询结果，参考 AC 的 500 ms，执行前重验座位。
@@ -17,12 +33,14 @@
 
 ## 对照范围与证据读法
 
-本轮对照的是 AC [mod-playerbots 43b4ac64](https://github.com/mod-playerbots/mod-playerbots/tree/43b4ac64/src/Ai) 和本服 `oiuvbot@0eb4e85c`（5.4.8，18414）。本地核对了 AC 的 `Dungeon/`、`Raid/` 下策略、触发器、动作和权重，及本服 [地图切换](modules/mod_playerbots/src/AI/PlayerbotAI.cpp#L565)、[五人本](modules/mod_playerbots/src/strategy/dungeons/DungeonStrategyContext.h)、[团本](modules/mod_playerbots/src/strategy/raids/RaidStrategyContext.h)、[旧团本规则](modules/mod_playerbots/src/strategy/raids/ClassicRaidRules.h#L623)、首领脚本与本机世界库。以下只排副本专属策略及直接依赖。每行的 AC 目录相对 `src/Ai/Raid/`，五人本相对 `src/Ai/Dungeon/`。括号中的数字是地图号，法术、光环、NPC 和物件编号以本服为准。
+对照版本为 [AC 主仓 Playerbot 020e207d7](https://github.com/mod-playerbots/azerothcore-wotlk/tree/020e207d7)、[mod-playerbots master 43b4ac64](https://github.com/mod-playerbots/mod-playerbots/tree/43b4ac64/src/Ai) 和移植前的 `oiuvbot@8a9b032d`（5.4.8，18414）。两份 AC 源码均与各自跟踪分支一致。从 `0eb4e85c` 到 `8a9b032d`，本服的 `strategy/dungeons/` 和 `strategy/raids/` 未改动。
 
-- **五人本**：AC 22 个对应目录的动作入口都能在本服找到对应的调度入口。去掉注释，逐目录对 `*Strategy.cpp` 内的 `NextAction("…")` 及 `TriggerNode("…")` 分别去重再求和，两边都是 118 个动作名、114 个触发名。权重注册点 AC 59、本服 58，差在勇士的试炼。入口数量只能证明静态覆盖。
+从 [ApplyInstanceStrategies](modules/mod_playerbots/src/AI/PlayerbotAI.cpp#L567) 沿[五人本工厂](modules/mod_playerbots/src/strategy/dungeons/DungeonStrategyContext.h)、[团本工厂](modules/mod_playerbots/src/strategy/raids/RaidStrategyContext.h)查到[旧团本规则](modules/mod_playerbots/src/strategy/raids/ClassicRaidRules.h#L928)。同一地图的策略可进入战斗和非战斗引擎，旧团本规则在触发与执行时均检查地图、存活和战斗状态。测试时对照 `AiPlayerbot.ApplyInstanceStrategies` 开关。以下 AC 目录相对 `src/Ai/Raid/` 或 `src/Ai/Dungeon/`，括号中的数字是地图号。
+
+- **五人本**。22 个对应目录分别去掉注释，逐目录对 `*Strategy.cpp` 的 `NextAction` 与 `TriggerNode` 字符串首参去重再求和。两边均为 118 个动作名、114 个触发名。名字差异集中在塞泰克大厅（5 个动作、3 个触发器）和玛拉顿（1 个动作）。权重注册点 AC 59、本服 58，差在勇士的试炼。
 - **团本**：AC 的 22 个团本目录中，20 张同版地图按目录去重后共计 732 个动作名。本服已有 30 条按地图限制的规则，包含多对一适配；辅助动作、公共动作和角色分配相互关联，不能相减当作待办数量。祖阿曼 568 和祖尔格拉布 859 已改为大灾变五人本，保留 `cata-za`、`cata-zg`。旧祖尔格拉布另有目标权重逻辑，直接数动作名会漏掉它。
-- **范围边界**：同名功能保留实测有效的本服实现，已有部分只补下列缺口。AC 缺少对应行为的其他副本、已重做的首领、仅靠传送脱困、强行解除控制、凭空发道具、已删除的抗性技能都不进入本轮。地图有注册仅说明能加载策略。
-- **状态**：清单记录源码和本服机制均有依据的候选行为。每个编号对应一组待实测场景。开始前复现现有行为，只有确认有缺口才改代码。已有通用策略能完成的只做回归，前置条件未核实的先记录阻塞原因。
+- **范围边界**：同名功能保留实测有效的本服实现，只评估经核实的缺口。AC 缺少对应行为的其他副本、已重做的首领、仅靠传送脱困、强行解除控制、凭空发道具、已删除的抗性技能都不进入本轮。地图有注册仅说明能加载策略。
+- **证据边界**。目录统计只核对覆盖范围。优先检查本服缺少的行为，按单个动作核对对象、触发时点、目标、权重和退出条件。后续实测若未复现缺口，不提交修复。
 
 ## 团本覆盖与回归
 
@@ -31,11 +49,11 @@ AC 在每张地图的 `*Strategy.cpp` 中注册事件，同目录的动作、触
 | 年代 | AC 团本目录与动作名数 | 本服优先回归的现有机制 |
 |---|---|---|
 | 经典旧世 | MC 20、BWL 23、Aq20 1、Aq40 80 | 活体炸弹、地狱火、沙斯拉尔奥爆、燃烧刺激、水晶、沙尔图拉旋风 |
-| 燃烧的远征 | Kara 54、Gruul 16、Mag 12、Hyjal 37、SSC 69、TK 41、BT 80、SWP 96 | 埃兰火圈、碎裂分散、落石、卡兹洛加印记低蓝离群、静电、奥术师炸弹、血沸正面避让、毒气新星 |
+| 燃烧的远征 | Kara 54、Gruul 16、Mag 12、Hyjal 37、SSC 69、TK 41、BT 80、SWP 96 | 埃兰火圈、格鲁尔碎裂分散、玛瑟里顿落石、卡兹洛加印记低蓝离群、静电、奥术师炸弹、血沸正面避让、毒气新星 |
 | 巫妖王之怒 | Ony 7、Naxx 26、Uld 69、OS 7、EoE 4、VoA 6、ICC 55、RS 29 | 侧翼、换坦、躲过载、裂隙、二阶段选敌、超载标记、极寒撤离、正面避让 |
 | 本服重制五人本 | ZA 29、ZG 0 | 568、859 分别走本服重制策略，旧动作与目标权重都要隔离 |
 
-**筛选规则**：对每个动作依次核对注册、触发、权重、职责、地图脚本及数据。一个注册名可能服务多场战斗，多个动作也可能共用一项分工。下文用动作名或类名定位 AC 文件。能拆开的普通选敌、站位、打断和交互可独立验收，涉及未核实的技能、坐标、特殊载具或跨版本交互时停在证据核对。AC 源文件里混有直接改状态的分支时，仅取可通过正常游戏操作达成的部分。
+**如何复核**　用编号查下文对应场景。取 AC 注册到的完整行为及它依赖的权重控制，按本服的地图、难度与实体编号定位，执行前重新检查目标。触发、执行、退出任一步依赖未确认的机制，或需要依靠传送、改状态、直接发物品才能成立，整项暂缓。
 
 ## 五人副本 · 骑战与宠物控制
 
@@ -70,31 +88,33 @@ AC 在每张地图的 `*Strategy.cpp` 中注册事件，同目录的动作、触
 | 灵魂洪炉 632 · FoS | 转火腐化灵魂碎片，灵魂吞噬者战正常切换阶段。 |
 | 萨隆矿坑 658 · PoS | 伊克与科勒克、泰兰努斯分别触发自己的机制，脱战后恢复。 |
 
-## 第一阶段 · 团本救人、转火与换坦
+## 团本复核 · 冰冠堡垒、红玉圣殿与纳克萨玛斯
 
 先让队伍在被控、被点名、临时换目标时能继续打。默认保留真人指定的坦克、集火标记和机器人配置。下文同一地图的目标共用一个注册入口，按机制分别测试。AC 首领文件在对应的 `*Strategy.cpp`、`*Triggers.cpp`、`*Actions*.cpp` 中，可用表内英文或 ID 定位。
 
 ### 冰冠堡垒（631 · [ICC](https://github.com/mod-playerbots/mod-playerbots/tree/43b4ac64/src/Ai/Raid/ICC)）
 
-现有专属规则是辛达苟萨的严寒躲避。下列机制需要另外处理，按顺序独立验收。
+本服已有辛达苟萨严寒躲避。冰冠堡垒本轮只列入 ICC-02 的拔矛救人。
 
 | 目标 | AC 动作与本服触发依据 | 玩家如何验收 |
 |---|---|---|
 | ☐ ICC-01 玛洛加尔领主救人 | `ICCActions_LM.cpp:IccSpikeAction`；`boss_lord_marrowgar.cpp` 的 36619、38711、38712 和穿刺 69065 | 让队友中骨刺，空闲输出先打活骨刺，坦克保住首领，骨刺死亡后队友解除穿刺、输出回首领。双骨刺时不漏第二根；无人被困时不空转。 |
-| ☐ ICC-02 斯瓦娜拔矛 | `ICCActions_SS.cpp:IccValkyreSpearAction`；`icecrown_citadel.cpp`、38248 → 点击 71462 → 移除 71443 | 一人被贯穿，选一名可达且未被困的机器人靠近点击；光环解除、矛消失。第二名机器人到达前若真人先救出，立即停止交互。 |
+| ☐ ICC-02 女武神席瓦娜拔矛 | [AC 触发](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/ICC/ICCTriggers.cpp#L633)和[解救动作](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/ICC/Action/ICCActions_SS.cpp#L17)。[席瓦娜 37126](src/server/scripts/Northrend/IcecrownCitadel/icecrown_citadel.cpp#L1104)使队友中 71443 并生成 38248。[正常点击](src/server/game/Entities/Unit/Unit.cpp#L18364)施放 71462，[解救脚本](src/server/scripts/Northrend/IcecrownCitadel/icecrown_citadel.cpp#L2257)解除载具基座的 71443 并移除矛。 | 在 100 码内找矛，进入交互距离后重新确认同团、自己未中 71443、矛仍在受困者身上，停步点击。记录受困者光环消失、矛消失并能再次行动。另测真人抢先救援、两名机器人并发、被困者本人无法自救。 |
 | ☐ ICC-03 踏梦者瓦莉瑟瑞娅 | `ICCTriggers.cpp:IccValithriaHealTrigger`、`icc valithria heal`；36789 的 `HealReceived` | 让一名治疗机器人实际抬升绿龙血量；队友濒死时能停下救人，安全后继续。核实满血结算，排除同名非战斗单位及脚本免疫的百分比治疗。只做地面正常施法，不调用 AC 的传送和改速。 |
 | ☐ ICC-04 鲜血王子议会 | `ICCActions_BPC.cpp:IccBpcKineticBombAction`；动能炸弹 38454、击飞 72087 | 低空炸弹出现，远程输出先打高度最低的可命中目标，用命中回执和高度回升验收。测试两枚同时存在、超出射程和消失后释放目标，治疗、主坦不接任务。只允许正常移动。 |
 | ☐ ICC-05 普崔塞德教授换坦 | `ICCActions_PP.cpp:IccPutricideMutatedPlagueAction`；`boss_professor_putricide.cpp` 第三阶段 72451 | 主坦层数高、副坦层数低时只由指定副坦嘲讽教授，切换成功后不抢回。相同层数、非第三阶段、无可用嘲讽时不误嘲。复用本服按职业选择嘲讽的逻辑，覆盖武僧。 |
-| ☐ ICC-06 辛达苟萨施法控制 | `ICCActions_SG.cpp`、`ICCMultipliers.cpp`；无束魔法 69762、不稳定 69766、反噬 69770 | 普通难度对照 5 层与 6 层，达到 AC 阈值后暂停继续叠层，消退后恢复施法；英雄难度另测无束魔法生效后立即限制施法，保留冰霜炸弹避险动作。躲严寒、冰霜炸弹等保命移动不受阻。 |
-| ☐ ICC-07 萨鲁法尔血兽 | `icc adds dbs`；召唤血兽 72172 | 血兽出现后指定远程优先处理，轮换目标不冲进近战区，最后一只死亡立即回首领。坦克保持仇恨。 |
+| ☐ ICC-06 辛达苟萨施法控制 | [AC 普通难度动作](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/ICC/Action/ICCActions_SG.cpp#L817)在 6 层时返回成功，[另有英雄难度权重](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/ICC/ICCMultipliers.cpp#L827)。 | 对照 69762、69766 的 5 层和 6 层，记录下一次实际施法与层数。普通难度暂停施法的效果待确认，不能由动作返回值推断。 |
+| ☐ ICC-07 萨鲁法尔血兽 | [AC 的 icc adds dbs](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/ICC/Action/ICCActions_DBS.cpp#L336)由近战更新骷髅标记，优先存活的血兽，清完回首领。 | 分别记录标记者、远程实际目标、真人改标和最后一只死亡后的行为。远程转火与风筝需要另查依据。 |
 | ☐ ICC-08 腐面与烂肠 | `icc rotface move away from explosion`、`icc festergut spore`；不稳定软泥爆炸、毒气孢子 69278 | 分两场测。腐面爆炸锁定落点后正常跑开，不额外添加加速光环；烂肠孢子分别覆盖近战和远程，两组都获得接种后恢复分散。 |
 | ☐ ICC-09 教授转火 | `icc putricide volatile ooze`、`icc putricide gas cloud`；37697、37562、气体膨胀 70672 | 绿软锁人时输出帮忙分担，橙软点名者拉开且其他输出转火。只用正常攻击，两种软泥消失后回首领，治疗不追怪，主坦不被副目标拖走。 |
 | ☐ ICC-10 鲜血女王与冰霜信标 | `icc bql pact of darkfallen`、`icc sindragosa frost beacon`；71340、70126 | 分两场测。契约只让连线者靠拢解除；冰霜信标点名者分开落冰墓，队友不靠近落点。光环移除后清除临时站位。 |
 | ☐ ICC-11 巫妖王 | `icc lich king necrotic plague`、`icc lich king shadow trap`；`boss_the_lich_king.cpp` 的 70337 | 普通模式带瘟疫者接近可传染小怪，安全后驱散，记录跳转目标。无小怪时避免跑入人群。英雄模式单测暗影陷阱，普通模式不等待英雄事件。 |
 
+ICC-02 的世界库依据为 `npc_spellclick_spells` 中 38248 → 71462（`cast_flags=1`、`user_type=2`），以及 `conditions` 里 18 / 38248 / 71462 排除带 71443 的点击者。AC 的[投矛破盾](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/ICC/Action/ICCActions_SS.cpp#L43)是另一项动作。71462 的效果 1 产生 50307，物品使用法术 71466 的基础射程 25 码，AC 的触发器以 30 码为界。须另验物品入包、合法射程及 71463 消失，拔矛通过不计为破盾通过。
+
 ### 红玉圣殿（724 · RS）
 
-- [ ] **RS-01 巴尔萨鲁斯**。`RSActions_BAL.cpp:RsBaltharusAvoidFrontAction`。拉本体 39751 和镜像 39899，二者都能施放顺劈 40504。非当前承伤者按实际朝向移到安全侧面，不穿过另一只的正面；坦克不为躲正面而转动首领。
+- [ ] **RS-01 巴尔萨鲁斯**。本体 39751 和镜像 39899 都施放 40504。[本服顺劈](src/server/game/Spells/Spell.cpp#L2127)在主目标附近 5 码搜索额外目标并检查施法者正面半圆。AC [走位](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/RS/Action/RSActions_BAL.cpp#L343)同时考虑多只怪，且受更高优先级的[衰弱烙印限制](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/RS/RSMultipliers.cpp#L59)。先核实 74502 点名、分身交叠和安全落点，不能复用三龙吐息的单一角度判断。
 - [ ] **RS-02 萨维亚娜**。`RSActions_SAV.cpp:RsSavianaConflagrationAction`。让多名机器人中 74453，分别离开队伍并选不同落点，未点名者不跟跑；点燃结束后重新站位。保留已实现的正面避让。
 - [ ] **RS-03 扎里斯里安**。`RSActions_ZAR.cpp`。对照 `boss_general_zarithrian.cpp` 的 39814 和破甲 74367。有标记权者保留仍存活的唤焰者标记，无有效标记时优先标记首领 20 码内活着的唤焰者，输出转火，清完回首领；单独测当前坦克 4 层与 5 层时副坦接手的差异。真人标记优先。
 - [ ] **RS-04 海里昂**。`rs halion meteor`、`rs halion cutter`。物质界 74637 锁定落点后离开危险区，暮光界按光球连线的旋转方向通过安全侧。两界各保留一次未受威胁的对照，换界后清空旧目标。点名光环 74562、74792 按正常规则处理，排除直接删除光环的分支。
@@ -108,7 +128,7 @@ AC 在每张地图的 `*Strategy.cpp` 中注册事件，同目录的动作、触
 - [ ] **NAX-05 洛欧塞布**。`loatheb choose target`。让孢子从远处接近机器人，比较 1 码内与 1 码外的目标。只在贴近时打孢子，孢子死亡后回首领，记录附近队友获得的增益，避免整团追向远端目标。
 - [ ] **NAX-06 克尔苏加德**。`kel'thuzad choose target`。第一阶段同时出现士兵、女妖和憎恶时，按远程分工优先截击士兵或女妖，近战处理逼近的憎恶，首领可打后恢复选敌。没有该职责对应小怪时验证后备目标。
 
-## 第二阶段 · 经典旧世与燃烧的远征团本
+## 团本复核 · 经典旧世与燃烧的远征
 
 ### 奥妮克希亚的巢穴（249 · Ony）
 
@@ -117,13 +137,15 @@ AC 在每张地图的 `*Strategy.cpp` 中注册事件，同目录的动作、触
 ### 熔火之心（409 · MC）
 
 保留现有 `mc shazzrah move away`。回归远程在 12264 进入 26 码后拉开，安全距离外停止选路，并回归迦顿男爵离群及地狱火躲避。
-- [ ] **MC-01 焚化者古雷曼格**。`mc golemagg main tank attack golemagg`、`mc golemagg assist tank attack core rager`、`mc golemagg back off`。主坦守 11988，副坦隔离熔火怒犬。首领血量高于 10% 时，近战输出按熔岩喷溅 13880 层数后撤。对照 19 层与 20 层，观察退至 12 码后能否等减益消退再进场，末段血量至 10% 恢复输出，两坦仍在治疗距离。
+- [ ] **MC-01a 古雷曼格熔岩喷溅**。本服 [11988](src/server/scripts/EasternKingdoms/BlackrockMountain/MoltenCore/boss_golemagg.cpp#L68)施加 13879，触发 13880（持续 30 秒，上限 50 层）。按 [AC 触发器](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/MC/MCTriggers.cpp#L46)，首领生命值大于 10%、非坦克、至少 20 层且不足 12 码时，[停施法并后撤](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/MC/MCActions.cpp#L115)。[权重控制](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/MC/MCMultipliers.cpp#L128)须同时生效，防止高层重新贴身和远程缺蓝改用肉搏。核对 19/20 层、12 码内外及首领生命值 10% 两侧。验证坦克继续承伤，减益消退或进入最后 10% 时恢复输出。
+- [ ] **MC-01 其余分工**。`mc golemagg main tank attack golemagg`、`mc golemagg assist tank attack core rager` 的拉位、熔火怒犬隔离和跨两侧治疗距离仍需单独验证。
 - [ ] **MC-02 管理者埃克索图斯**。`MCTriggers.cpp:McMajordomoDamageShieldTrigger`、`MCMultipliers.cpp:MajordomoReflectionMultiplier`。本服 `boss_majordomo_executus.cpp` 的随从获得 21075 时非坦停肉搏，20619 时暂停会被反射的法术，坦克保住随从。两种盾各测一次，未受影响的攻击和治疗继续，盾消失后恢复。
 
 ### 黑翼之巢（469 · BWL）
 
-- [ ] **BWL-01 三龙吐息**。AC `BwlBlackDrakeAvoidBreathAction`。费尔默 11983、埃博诺克 14601、弗莱格尔 11981 各拉一次。三者对当前目标施放暗影烈焰 22539；当前承伤者保持朝向，其他正面角色移到安全侧。验证已经在侧面的机器人不再绕圈。
-- [ ] **BWL-02 埃博诺克换坦**。AC `BwlEbonrocShadowTankSwapTrigger`。当现任坦克有 23340 时，由无该光环的指定副坦嘲讽；有光环、不是副坦或目标已切换时不重复嘲讽。换坦后重算 BWL-01 的安全方向。
+- [ ] **BWL-01 三龙暗影烈焰**。[费尔默 11983](src/server/scripts/EasternKingdoms/BlackrockMountain/BlackwingLair/boss_firemaw.cpp#L69)、[埃博诺克 14601](src/server/scripts/EasternKingdoms/BlackrockMountain/BlackwingLair/boss_ebonroc.cpp#L69)、[弗莱格尔 11981](src/server/scripts/EasternKingdoms/BlackrockMountain/BlackwingLair/boss_flamegor.cpp#L79)均对当前目标施放 22539。DBC 为正面锥形，夹角 82°、半径 45 码。按 [AC 触发](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/BWL/BWLTriggers.cpp#L75)和[动作](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/BWL/BWLActions.cpp#L282)，除当前承伤者外，处于正面左右各 45° 的机器人向较近的安全侧移动，不驱赶背后队员。按首领实际朝向计算，不能直接套用本服按当前攻击目标和固定坐标轴计算的 [RearFlankAction](modules/mod_playerbots/src/strategy/actions/MovementActions.cpp#L2383)。三条龙分场验收，记录近战、远程、治疗在正面和侧后方的轨迹与实际命中，换坦或转向后重算。
+- [ ] **BWL-02 埃博诺克换坦**。AC [接手条件](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/BWL/BWLTriggers.cpp#L85)与[防止原坦嘲回](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/BWL/BWLMultipliers.cpp#L94)须成对验证。23340 持续 8 秒。本服 [IsTauntAction](modules/mod_playerbots/src/Utils/EncounterHelpers.cpp#L562)没有武僧分支，`taunt spell` 并非五个坦克职业通用入口。先证实两个坦克均可接手、带光环者不会抢回仇恨。
+- [ ] **BWL-03 死爪龙人护卫双坦分离**。[AC 动作](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/BWL/BWLActions.cpp#L310)要求自己正在扛一只 12460，且[仇恨列表](modules/mod_playerbots/src/strategy/actions/TellTargetAction.cpp#L48)中另一只由别的坦克承伤。世界库 469 有 7 个 12460 刷点，SmartAI 使用 24375 战争践踏，半径 15 码。距对方护卫不足 16 码时只退差额，保留[现有远程规则](modules/mod_playerbots/src/strategy/raids/ClassicRaidRules.h#L940)。测双坦分拉、同坦拉两只、只有一只、另一只转向非坦和已到 16 码。核对双方仍持有各自目标，未重复拉远。
 
 ### 安其拉废墟（509 · Aq20）
 
@@ -139,12 +161,13 @@ AC 只有 `aq20 use crystal`。本服已有 `UseCrystal`。回归 15339 战斗�
 
 - [ ] **KARA-01 歌剧院大灰狼**。`KaraActions.cpp:BigBadWolfRedHoodRunAwayAction`。17521 用 30768 追人时，红帽机器人沿可达路线绕开队友，其他人不跟着追进狼的正面。连续点两人，追逐结束恢复正常输出。其他歌剧事件绝不触发。
 - [ ] **KARA-02 馆长、邪蹄**。`the curator mark astral flare`、`terestian illhoof mark target`。分别验证输出转火新生星界耀斑，以及牺牲队友时先清有效恶魔之链。目标已死亡、消失或真人已标记时不抢标。馆长唤醒阶段回首领。
-- [ ] **KARA-03 埃兰与夜之魇**。`shade of aran run away from arcane explosion`、`shade of aran mark elemental`、`nightbane ranged move from charred earth`、`nightbane stack away from rain of bones`。埃兰奥爆拉人后撤离，火圈同时出现时保留原有禁移优先级；夜之魇躲焦土 30129、骨雨 37098 结束后处理骷髅，落地让坦克先接。用正常阶段变化解除停攻。
+- [ ] **KARA-03a 埃兰之影奥爆**。[16524](src/server/scripts/EasternKingdoms/Karazhan/boss_shade_of_aran.cpp#L372)依次使用 29967、32265 拉人、30035 减速、29973 奥爆。按 [AC 触发器](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Kara/KaraTriggers.cpp#L236)只在实际施放 29973 且可移动时撤离，基础读条 10 秒、伤害半径 21 码。[AC 动作](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Kara/KaraActions.cpp#L783)撤至 22 码，贴在首领中心 1 码内时按 GUID 分 16 个方向，检查碰撞。[移动限制](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Kara/KaraMultipliers.cpp#L337)持续至读条结束或中断。实测重合、近战、已在圈外、受控、火圈禁移，保留[本服火圈保护](modules/mod_playerbots/src/strategy/raids/ClassicRaidRules.h#L606)，不靠瞬移脱险。
+- [ ] **KARA-03 其余机制**。`shade of aran mark elemental`、`nightbane ranged move from charred earth`、`nightbane stack away from rain of bones` 分开核对。埃兰转火水元素，夜之魇躲焦土 30129、骨雨 37098 结束后处理骷髅，落地让坦克先接。
 
 ### 格鲁尔的巢穴（565 · Gruul）
 
 - [ ] **GRU-01 莫加尔议会**。`high king maulgar mage tank attack krosh`、`high king maulgar assign dps priority`、`high king maulgar command pet target`。玩家分配各坦的目标，输出和宠物同时转火指定议员，克洛什由有对应法术的法师按需接手。缺法师、有真人坦克、指定目标已死时不强制错误换职。保留现有躲旋风和远离克洛什。
-- [ ] **GRU-02 格鲁尔落石**。`gruul the dragonkiller get out of cave in`。36240 落点覆盖玩家时离开危险区，不冲向下一处落石；同时发生碎裂时保留现有分散，危险消退再跟随。
+- [ ] **GRU-02 格鲁尔落石**。[19044 施放 36240](src/server/scripts/Outland/GruulsLair/boss_gruul.cpp#L219)，[核心生成动态物件](src/server/game/Spells/SpellEffects.cpp#L2009)，半径 8 码、持续 15 秒。按 [AC 取点](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Gruul/GruulValueContext.h#L16)和[距离常量](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Gruul/GruulHelpers.h#L135)，用[本服查询](modules/mod_playerbots/src/Utils/EncounterHelpers.cpp#L414)只搜索本场 17 码内的落点，缓存 100 毫秒。非当前承伤者距最近落点不足 10 码时[撤离](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Gruul/GruulActions.cpp#L469)，15 码内[防止普通移动折返](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Gruul/GruulMultipliers.cpp#L185)，保留坦克接怪、攻击和碎裂避险。以 33525、39187 和石化 33652 分阶段核对。实测两个落点重叠、落石与碎裂同时发生、移速为零、危险消失后恢复跟随。
 
 ### 玛瑟里顿的巢穴（544 · Mag）
 
@@ -153,7 +176,8 @@ AC 只有 `aq20 use crystal`。本服已有 `UseCrystal`。回归 15339 战斗�
 
 ### 海加尔山之战（534 · Hyjal）
 
-- [ ] **HYJ-01 雷基·冬寒与安纳塞隆**。`rage winterchill ranged get out of death and decay`、`anetheron move away from inferno target`、`anetheron bring infernal to infernal tank`。近战和远程分别离开死亡凋零；安纳塞隆战中施放地狱火 31299 时，周围队友远离被点名者，随后由副坦在交接点接住地狱火，非点名者不跟进。各检查一次转火和回位。
+- [ ] **HYJ-01a 安纳塞隆地狱火落点**。[17808 对随机玩家施放 31299](src/server/scripts/Kalimdor/CavernsOfTime/BattleForMountHyjal/boss_anetheron.cpp#L162)，基础读条 3.5 秒，召出 17818，[落地 31302](src/server/scripts/Kalimdor/CavernsOfTime/BattleForMountHyjal/boss_anetheron.cpp#L199)影响 10 码。[读取本次施法目标](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Hyjal/Util/HyjalHelpers.cpp#L358)，[按 AC 排除当前承伤者与点名者](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Hyjal/HyjalTriggers.cpp#L98)，不足 12 码的旁人[撤离](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Hyjal/HyjalActions.cpp#L234)。核对点名者移动、施法打断、远处队友和下次换人，记录 31302 命中与恢复行动，不能追着旧目标跑。
+- [ ] **HYJ-01 其余机制**。`rage winterchill ranged get out of death and decay` 与 `anetheron bring infernal to infernal tank` 待验证。分别测寒冬死亡凋零和地狱火落地后的副坦交接、转火与回位。
 - [ ] **HYJ-02 阿兹加洛尔**。`azgalor ranged get out of rain of fire`、`azgalor move to doomguard tank`。31340 火雨按可达路径撤离；31347 末日点名靠近副坦交接位置，新生末日守卫有坦克接手。提前死亡、团灭重开后旧位置失效。保留卡兹洛加已有低蓝规则。
 
 ### 毒蛇神殿（548 · SSC）
@@ -169,7 +193,7 @@ AC 只有 `aq20 use crystal`。本服已有 `UseCrystal`。回归 15339 战斗�
 ### 黑暗神殿（564 · BT）
 
 - [ ] **BT-01 苏普雷姆斯、阿卡玛之影**。`supremus kite boss`、`supremus move away from fire`、`shade of akama attack channelers and sorcerers`。被追者避开火山 23085 和火线，把首领带离队友，换人追击时立即交接；另一场优先清 23421 等维持放逐的施法者，确认阿卡玛能脱离放逐。
-- [ ] **BT-02 莎赫拉丝主母**。`mother shahraz break fatal attraction`。致命吸引传送后，受影响的机器人分别朝不同可行方向移动，解除后回队。治疗能顾及被传者，其他队员不挤到传送点。
+- [ ] **BT-02 莎赫拉丝主母**。[AC 分散](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/BT/BTActions.cpp#L1413)按光环 41001 收集队员。[本服脚本](src/server/scripts/Outland/BlackTemple/boss_mother_shahraz.cpp#L165)记录目标 GUID、施放 40869，随后处理 40871。未证实受影响队员有可供机器人识别的同等持续标记。先记录传送到解散全程，不按瞬时特效猜目标。
 - [ ] **BT-03 伊利达雷议会**。`BTActions.cpp:IllidariCouncilInterruptCircleOfHealingAction`。玛兰德 22951 读 41455 时由一名射程内有可用打断的角色处理；首选技能冷却或失去视线时有后备接手，主坦不切走。记录施法中断回执和治疗是否落地。
 - [ ] **BT-04 伊利丹**。`illidan stormrage assist tanks handle flames`、`illidan stormrage assign target priority`。两只埃辛诺斯之焰由不同坦克接手，输出跟随有效目标。小怪死亡及转阶段时恢复首领，首领不可选时不重复施法。
 
@@ -179,16 +203,16 @@ AC 只有 `aq20 use crystal`。本服已有 `UseCrystal`。回归 15339 战斗�
 - [ ] **SWP-02 菲米丝和艾瑞达双子**。`felmyst run away from encapsulated player`、`felmyst avoid demonic vapor`、`eredar twins conflagration target move from group`。菲米丝封装 45661 时周围角色退开，地面毒气新星驱散不回退；双子点燃时仅被点名者离群，回位不踩火。两战分别验收。
 - [ ] **SWP-03 穆鲁与基尔加丹**。`m'uru kill dark fiends with dispel`、`kil'jaeden pick up sinister reflection`。能驱散者在黑暗魔接触队伍前驱散，缺少可用技能时让开；副坦接镜像，输出按团队目标击杀，镜像消失后切回首领。
 
-## 第三阶段 · 巫妖王之怒其他团本
+## 团本复核 · 巫妖王之怒其他团本
 
 ### 奥杜尔（603 · Uld）
 
-本服已有锋鳞哨兵旋风、布伦迪尔过载、维扎克斯无面者印记。逐项增加下列行为。
+本服已有锋鳞哨兵旋风、布伦迪尔过载、维扎克斯无面者印记。下列场景保留复核。
 
 - [ ] **ULD-01 钢铁议会**。`iron assembly rune of power action`。当前承伤坦在首领获得 61974 后带出能量符文，治疗保持视线。对照符文命中首领和符文远离首领，验证只有前者拉位，符文消失后不继续后退。回归已有过载躲避。
-- [ ] **ULD-02 锋鳞**。`razorscale avoid devouring flames`。保留现有哨兵旋风躲避。63236 生成持续伤害区域后，圈内角色选可达安全点，圈外角色不跟跑。覆盖相邻两片火焰和落地阶段，移动后无 64704 续伤，能继续转火。
+- [ ] **ULD-02 锋鳞**。保留现有哨兵旋风。[AC 躲火](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Uld/UldActions.cpp#L417)依赖 34188、主副坦分工与落地判定。本服 63236 → 63308 召出 34188，[该单位实际施放 64734](src/server/scripts/Northrend/Ulduar/Ulduar/boss_razorscale.cpp#L960)并周期触发 64733。先查被动不可攻击单位能否进入目标列表，回归火区重叠、地面阶段与实际伤害。
 - [ ] **ULD-03 霍迪尔**。`hodir move snowpacked icicle`。急速冻结前寻找已落地能提供保护的雪堆。两处雪堆择近且可达者；落冰尚未结束、雪堆消失或已在安全处时不抢跑。观察冻结后队员是否被冰封，治疗能恢复治疗。
-- [ ] **ULD-04 弗蕾亚与维扎克斯**。`freya move away nature bomb`、`vezax shadow crash action`。分别在 64587 炸弹落地、暗影冲撞 62660 瞄准后离开落点；冲撞命中后的可用区域与在途飞弹分开判断。保留无面者印记优先级，不用 AC 的脱困指令。
+- [ ] **ULD-04 弗蕾亚与维扎克斯**。[AC](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/Uld/UldActions.cpp#L1493)按最近的 194902 躲避自然炸弹。[本服](src/server/scripts/Northrend/Ulduar/Ulduar/boss_freya.cpp#L1879)由 34129 生成物件，延迟 8 至 10 秒再激活并施放 64587。先确认爆炸后物件何时退出搜索，避免绕开失效落点。另测暗影冲撞 62660 在途与落地后的差别，保留无面者印记优先级。
 - [ ] **ULD-05 米米尔隆**。`mimiron phase 4 mark dps action`。在第四阶段按职责给有效部件分配标记，观察近战与远程的实际伤害对象。某部件暂不可攻击时切到仍可攻击的部件，修复后重新判定；真人改标不抢回，团灭后清空旧 GUID。
 - [ ] **ULD-06 尤格萨隆凝视**。`yogg-saron lunatic gaze action`。64163 期间转身背向首领，比较背向与正对时的理智值。读条结束恢复朝向，验证下一次凝视及转阶段仍能重新判定。
 
@@ -204,13 +228,13 @@ AC 只有 `aq20 use crystal`。本服已有 `UseCrystal`。回归 15339 战斗�
 
 ### 阿尔卡冯的宝库（624 · VoA）
 
-- [ ] **VOA-01 埃玛尔隆转火闭环**。`emalon mark boss action`、`emalon overcharge action`。保留闪电新星躲避和本服 33998 有 64217 时的骷髅标记。开战无标记时由有标记权的机器人坦克补首领 33993 的标记，超载时优先小怪，结束后还原。分别测超载转移、怪死亡、真人改标后让渡控制。若通用标记已有回标，只做回归。
+- [ ] **VOA-01 埃玛尔隆超载**。[本服标记](modules/mod_playerbots/src/strategy/raids/ClassicRaidRules.h#L118)已经检查 33998 的 64217。[首领脚本](src/server/scripts/Northrend/VaultOfArchavon/boss_emalon.cpp#L143)调用 `minion->CastSpell(me, SPELL_OVERCHARGED, true)`，该法术的隐式目标是施法者。先核实实际带光环的小怪、机器人是否改标和清怪后是否回标。保留真人标记，未复现前不加第二套标记策略。
 
 ## 开发与验收
 
 **记录格式**：`目标编号｜状态｜对照与候选提交｜职业、等级与难度｜本次操作和结果｜证据链接｜剩余问题和下一步`。多首领条目开工时拆成 a、b 等子项，每场独立验收。每个已验证机制独立提交。面向上游的修复从最新 `playerbot` 开独立 fix 分支，一项机制一个 PR。保留默认的策略开关并遵循队长命令。
 
-**每个阶段完成后暂停，由维护者验收通过再进入下一阶段。** 当前各项处于静态核对阶段。客户端登录、机器人上线与首领机制验收分开记录。
+**每个阶段完成后暂停，由维护者验收通过再进入下一阶段。** 当前只验证表内七项。客户端登录、机器人上线与首领机制验收分开记录。
 
 1. **开始前**，刷新 AC 模块与本服提交号，核对地图工厂、战斗与非战斗引擎、目标排除、动作权重、职业别名、现有通用处理和本服首领脚本。按 5.4.8 的实体编号、实际难度、阶段、载具座位、可见性和光环识别。真实世界库与脚本冲突时先验证场景，再决定是否进入目标。
 2. **按副本分开交付**。一个目标只处理一种可独立回归的行为。同一行列出多场的，开工前拆成独立子项，分别保留结果。首领规则只在对应地图、正确战斗、角色职责和有效对象上运行；动作执行前重查条件。对照开关关闭、出本、换图、脱战、灭团重试、真人接手和目标销毁。全局 AI 热循环不得为这些首领逐帧扫描全地图。
@@ -220,10 +244,12 @@ AC 只有 `aq20 use crystal`。本服已有 `UseCrystal`。回归 15339 战斗�
 
 ## 暂缓与排除
 
-- 审查中分开看触发和执行。ICC-03 取普通治疗选敌，ICC-04 取低空目标排序，ICC-08 取爆炸预判，ICC-09 取点名和转火。只走本服移动、伤害、治疗与交互路径，黑箱测试时保留光环变化、首领实际受到的攻击和队友的救援回执。
+- 只在完整行为符合本服机制时列入。ICC-03、04、08、09 的治疗、选敌和爆炸预判可以用于比对，不能把去掉传送、加速光环或直接改状态后的部分动作认定为完整移植。
 
-- AC 的 `thorim unbalancing strike action` 直接删除 62130，`hodir biting cold jump` 直接移除减益。米米尔隆火箭和科隆加恩眼棱有传送分支，米米尔隆、维扎克斯和尤格萨隆另有直接改怪物或资源的动作。这些实现都排除，等待有正常机制的参照。若源动作同时有合法分支，只对标合法步骤，例如绿龙治疗取选中友方首领及治疗，不改速度、高度或梦境。
+- AC 的 `thorim unbalancing strike action` 直接删除 62130，`hodir biting cold jump` 直接移除减益。米米尔隆火箭和科隆加恩眼棱有传送分支，米米尔隆、维扎克斯和尤格萨隆另有直接改怪物或资源的动作。这些实现都排除，等待有正常机制的参照。
 
 - 祖阿曼和祖尔格拉布按 5.4.8 重做后的五人本处理，不把旧团本的分身、职业和三目标控血套进新实例。安其拉废墟只回归既有水晶动作。本服已有熊猫人策略继续维护，AC 的 3.3.5 模块不能给雷电王座、决战奥格瑞玛提供原版行为依据。
 - 车辆、跨相位传送门、灵魂世界和指定物品交接都先查本服通行链。奥杜尔载具与传送、冰冠炮艇与梦境、卡拉赞光柱分配、瓦丝琪传核、凯尔萨斯临时武器等不能仅凭 AC 有动作名就排为可直接移植。
-- AC 的 `behind` 已在本服多个职业注册，`react` 的战斗唤醒由更新路径处理。`maintenance` 中的丢弃、分解物品和 `worldbuff` 的外部规则不随副本自动启用。5.4.8 已修改的职业技能和载具接口要单独适配。
+- 通用策略工厂的注册名差集包括 `behind`、`react`、`maintenance`、`worldbuff`。本服已在多个职业注册 `behind`，战斗唤醒另有更新路径。丢弃、分解物品及外部世界增益规则不随副本自动启用。对照 AC 的 10 个共同职业时，不能用注册名差集直接判断缺失。例如[恢复德已有持续治疗策略](modules/mod_playerbots/src/strategy/Classes/druid/HealDruidStrategy.cpp#L146)，生命之树在 5.4.8 有冷却时间，不能照搬旧形态前置条件。[猎人陷阱循环](modules/mod_playerbots/src/strategy/Classes/hunter/HunterTriggers.h#L383)依赖本版不可学的献祭陷阱。
+- AC 的[副本钥匙让给真人](https://github.com/mod-playerbots/mod-playerbots/commit/e91754c9)还需要核实本服有效钥匙、轮流拾取和直接拾取的时序。只让机器人放弃拾取不能证明真人能拿到钥匙。
+- MC-02 的反射过滤要先核实驱散与引导子法术。[AC 权重](https://github.com/mod-playerbots/mod-playerbots/blob/43b4ac64/src/Ai/Raid/MC/MCMultipliers.cpp#L174)对驱散有例外，[本服反射判定](src/server/game/Spells/Spell.cpp#L656)对正面法术的条件不同。
