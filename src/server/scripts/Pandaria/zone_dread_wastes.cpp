@@ -3952,13 +3952,24 @@ class spell_xaril_bombing_run : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        Unit* flyer = GetCaster();
+        // The impact spells can be cast by the rider on behalf of the vehicle.
+        Unit* caster = GetCaster();
+        Unit* vehicle = caster->ToPlayer() ? caster->GetVehicleBase() : caster;
+        Creature* flyer = vehicle ? vehicle->ToCreature() : nullptr;
+        TempSummon* ride = flyer ? flyer->ToTempSummon() : nullptr;
+        if (!ride || ride->GetEntry() != XarilFlight::Flyer ||
+            (caster != ride && ride->GetSummonerGUID() != caster->GetGUID()))
+        {
+            targets.clear();
+            return;
+        }
+
         bool reaction = GetSpellInfo()->Id == 128620;
         targets.remove_if([flyer, reaction](WorldObject* object)
         {
             Creature* creature = object->ToCreature();
             TempSummon* target = creature ? creature->ToTempSummon() : nullptr;
-            return !target || !target->IsAlive() || flyer->GetEntry() != XarilFlight::Flyer ||
+            return !target || !target->IsAlive() ||
                 target->GetSummonerGUID() != flyer->GetGUID() ||
                 (target->GetEntry() != XarilFlight::Wingguard && target->GetEntry() != XarilFlight::Battletank) ||
                 (reaction && !target->HasAura(126310));
