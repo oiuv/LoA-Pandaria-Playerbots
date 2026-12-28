@@ -952,6 +952,8 @@ struct npc_tomb_guardian : public ScriptedAI
 // personal companion, including the interval between the two quests.
 namespace InkgillMere
 {
+    constexpr float FollowRange = 100.0f;
+
     bool NeedsCompanion(Player* player)
     {
         return player && player->HasAura(119701) && player->GetQuestStatus(30855) == QUEST_STATUS_NONE &&
@@ -975,8 +977,16 @@ class spell_blessing_of_the_inkgill : public AuraScript
             return;
 
         for (TempSummon* summon : player->GetSummons())
-            if (summon->GetEntry() == 61065 && summon->IsAlive() && summon->IsInMap(player))
-                return;
+        {
+            if (summon->GetEntry() != 61065 || !summon->IsAlive() || !summon->IsInMap(player))
+                continue;
+
+            // A distant grid can stop updating Gorai before his own AI sees
+            // the player leave. Retire him here and resummon on the next check.
+            if (!summon->IsWithinDistInMap(player, InkgillMere::FollowRange))
+                summon->DespawnOrUnsummon();
+            return;
+        }
 
         player->CastSpell(player, 119891, true); // Summon Lawspeaker (Area Version)
     }
@@ -1014,7 +1024,7 @@ struct npc_inkgill_gorai : public ScriptedAI
         timer = 1000;
 
         Unit* owner = me->ToTempSummon() ? me->ToTempSummon()->GetSummoner() : nullptr;
-        if (!owner || !InkgillMere::NeedsCompanion(owner->ToPlayer()) || !me->IsWithinDistInMap(owner, 100.0f))
+        if (!owner || !InkgillMere::NeedsCompanion(owner->ToPlayer()) || !me->IsWithinDistInMap(owner, InkgillMere::FollowRange))
             me->DespawnOrUnsummon();
     }
 };
