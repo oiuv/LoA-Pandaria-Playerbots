@@ -18,6 +18,7 @@
 #include "ScriptMgr.h"
 #include "CombatAI.h"
 #include "TemporarySummon.h"
+#include "Timer.h"
 #include "Vehicle.h"
 #include "ScriptedCreature.h"
 #include "ScriptedGossip.h"
@@ -395,6 +396,7 @@ struct npc_barreling_along_mudmug : public ScriptedAI
     explicit npc_barreling_along_mudmug(Creature* creature) : ScriptedAI(creature) { }
 
     uint32 timer = 0;
+    uint32 separatedAt = 0;
 
     void IsSummonedBy(Unit* owner) override
     {
@@ -416,11 +418,22 @@ struct npc_barreling_along_mudmug : public ScriptedAI
 
         Unit* owner = me->ToTempSummon() ? me->ToTempSummon()->GetSummoner() : nullptr;
         Player* player = owner ? owner->ToPlayer() : nullptr;
-        if (!player || player->GetQuestStatus(30172) != QUEST_STATUS_INCOMPLETE || !me->IsWithinDistInMap(player, 80.0f))
+        if (!player || player->GetQuestStatus(30172) != QUEST_STATUS_INCOMPLETE || !me->IsInMap(player))
         {
             me->DespawnOrUnsummon();
             return;
         }
+
+        // Give the carrier time to catch up after a detour or a slow map tick.
+        if (!me->IsWithinDistInMap(player, 80.0f))
+        {
+            if (!separatedAt)
+                separatedAt = getMSTime();
+            else if (GetMSTimeDiffToNow(separatedAt) >= 30 * IN_MILLISECONDS)
+                me->DespawnOrUnsummon();
+            return;
+        }
+        separatedAt = 0;
 
         // Objective 251993 is at Halfhill. Chen also spawns at Mudmug's
         // Place and other stops, so proximity to just any Chen is not enough.
