@@ -369,8 +369,17 @@ public:
 
         uint32 const entry = carrying ? 58341 : 58785;
         for (TempSummon* summon : player->GetSummons())
-            if (summon->GetEntry() == entry && summon->IsAlive() && summon->IsInMap(player))
+        {
+            if (summon->GetEntry() != entry || !summon->IsAlive() || !summon->IsInMap(player))
+                continue;
+            if (summon->IsWithinDistInMap(player, 80.0f))
                 return;
+
+            // On a long teleport the old grid can stop updating before
+            // the follower notices the separation. Allow recovery here.
+            summon->DespawnOrUnsummon();
+            break;
+        }
 
         player->CastSpell(player, carrying ? 110431 : 111635, true);
     }
