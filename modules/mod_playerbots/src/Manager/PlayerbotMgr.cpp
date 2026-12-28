@@ -155,7 +155,8 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
     ObjectGuid botGUID = holder.GetGuid();
     // Different holders can request the same character before either query completes.
     // Recheck on the world thread immediately before creating a second Player instance.
-    if (ObjectAccessor::FindConnectedPlayer(botGUID))
+    WorldSession* owner = sWorld->FindSession(botAccountId);
+    if ((owner && owner->IsLoadingCharacter(botGUID)) || ObjectAccessor::FindConnectedPlayer(botGUID))
     {
         botLoading->erase(botGUID);
         return;
@@ -368,7 +369,7 @@ void PlayerbotMgr::CancelLogout()
     }
 }
 
-void PlayerbotHolder::LogoutPlayerBot(ObjectGuid guid)
+void PlayerbotHolder::LogoutPlayerBot(ObjectGuid guid, CharacterDatabaseTransaction handoff)
 {
     if (Player* bot = GetPlayerBot(guid))
     {
@@ -388,7 +389,9 @@ void PlayerbotHolder::LogoutPlayerBot(ObjectGuid guid)
         }
 
         TC_LOG_INFO("playerbots", "Bot %s logging out", bot->GetName().c_str());
-        bot->SaveToDB(false);
+        // During an owner login only the final logout save may write this character.
+        if (!handoff)
+            bot->SaveToDB(false);
 
         WorldSession* masterWorldSessionPtr = nullptr;
 
@@ -463,7 +466,7 @@ void PlayerbotHolder::LogoutPlayerBot(ObjectGuid guid)
         {
             botAI->TellMaster("Goodbye!");
             { std::unique_lock<std::shared_mutex> guard(playerBotsMutex); playerBots.erase(guid); }                  // deletes bot player ptr inside this WorldSession PlayerBotMap
-            botWorldSessionPtr->LogoutPlayer(true);  // this will delete the bot Player object and PlayerbotAI object
+            botWorldSessionPtr->LogoutPlayer(true, handoff);  // this will delete the bot Player object and PlayerbotAI object
             delete botWorldSessionPtr;               // finally delete the bot's WorldSession
         }
     }
