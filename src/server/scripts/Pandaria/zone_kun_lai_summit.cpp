@@ -983,7 +983,7 @@ class spell_blessing_of_the_inkgill : public AuraScript
 
     void Register() override
     {
-        OnEffectPeriodic += AuraEffectPeriodicFn(spell_blessing_of_the_inkgill::CheckCompanion, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_blessing_of_the_inkgill::CheckCompanion, EFFECT_1, SPELL_AURA_PERIODIC_DUMMY);
     }
 };
 
